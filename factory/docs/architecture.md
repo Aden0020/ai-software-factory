@@ -1,6 +1,11 @@
-# Architecture — Basic A (manual factory)
+# Architecture — Basic A and Basic B
 
 ![Architecture diagram](architecture-diagram.svg)
+
+The diagram above, and most of this document, describes **Basic A** (the
+manual factory). Basic B adds one thing on top: an unattended runner that
+starts the coding agent itself instead of waiting for you to do it by hand.
+See "Basic B — unattended runner" below for what changes.
 
 ## The four parts
 
@@ -32,14 +37,15 @@ from the assignment are intentionally unused (see "Why Basic A" below).
 | `Building` | n8n | A coding-agent run is in progress on branch `issue-N` |
 | `Your QA` | n8n (sees the PR) | Pull request opened; waiting for your review |
 | `Done` | n8n (sees merge/close) | Pull request merged, or issue closed |
+| `Waiting for you` | Basic B runner | The unattended agent asked a question and is paused |
+| `Stuck` | Basic B watchdog | No progress for 30+ minutes; needs direct attention |
 
 `Waiting for you` and `Stuck` (from the assignment's full state diagram) are
 **not used** in Basic A: in Basic A you run the coding agent yourself, in
 your own terminal, so when it has a question you simply answer it directly in
 that session — there is no need for n8n to post the question on the issue or
-to track a 30-minute timeout, since you are watching the run live. Basic B
-introduces a runner that starts the agent unattended, which is when those two
-states start to matter.
+to track a 30-minute timeout, since you are watching the run live. **Basic B**
+(below) is what actually activates these two states.
 
 ## n8n workflows
 
@@ -64,6 +70,58 @@ All three call the GitHub REST API directly through HTTP Request nodes
 (rather than n8n's dedicated GitHub node), authenticated with a fine-grained
 personal access token scoped to only this repository
 (Issues: read/write, Pull requests: read/write, Contents: read-only).
+
+## Basic B — unattended runner
+
+Basic A requires you to read `start-task`'s comment and start Claude Code by
+hand. Basic B replaces that one manual step with an automatic one; nothing
+else about the state machine or the human-approval gate changes.
+
+- **`factory/runner/run_task.py`** is the unattended runner. `start-task`'s
+  last node (`Run Unattended Agent`, an Execute Command node) now calls
+  `run_task.py start <issue-number>` itself as soon as it labels an issue
+  `Building`, instead of leaving that to you. It talks to the GitHub REST API
+  the same way the n8n workflows do (no `gh` CLI dependency) - it reads the
+  same fine-grained PAT from a `GITHUB_TOKEN` environment variable, and the
+  unattended Claude Code run it launches gets that same variable passed
+  through so it can open its own pull request via the REST API too. The
+  script checks out a fresh `issue-N` branch and invokes Claude Code with:
+  - `-p` (print mode, non-interactive)
+  - `--dangerously-skip-permissions` — the only way to run with nobody there
+    to answer a permission prompt
+  - `--add-dir` restricted to this one repository
+  - `--max-budget-usd 2.00` as a hard spend cap per run
+  - a 20-minute wall-clock timeout enforced by the script itself (not by
+    Claude Code), so a hung process can't block the pipeline forever
+  - `--session-id` / `--resume` so a paused run can be continued later in
+    the *same* conversation rather than starting over
+- **If the agent has a genuinely ambiguous question**, its prompt instructs
+  it to print `NEEDS_HUMAN_INPUT: <question>` and stop without pushing
+  anything. The runner reads that, posts the question as an issue comment
+  (with a hidden marker so it can find its own question again later), and
+  relabels the issue `Waiting for you`.
+- **`resume-task`** (new n8n workflow) polls every `Waiting for you` issue
+  on the same 5-minute schedule and calls `run_task.py resume <issue-number>`
+  for all of them unconditionally. The script itself checks whether a human
+  has actually replied (any comment after its own marked question) and is a
+  harmless no-op if not — so n8n never has to parse free-form human text out
+  of a comment and splice it into a shell command.
+- **`watch-stuck`** (new n8n workflow) is the timeout half of `Stuck`: if a
+  `Building` or `Waiting for you` issue has had no activity (`updated_at`)
+  for more than 30 minutes, it is relabelled `Stuck` with a comment
+  explaining why, on the assumption that the runner crashed, the machine
+  restarted, or nobody has answered yet.
+- **Everything else is unchanged.** `track-pull-requests` still moves
+  `Building` → `Your QA` → `Done` exactly as in Basic A, and you still merge
+  every pull request yourself. The agent can get further unattended, but it
+  still can't get code into `main` without you.
+
+**Why `--dangerously-skip-permissions` is scoped this tightly:** this is the
+one real safety trade-off Basic B makes versus Basic A, and it is intentional
+and minimal rather than an oversight — the runner never touches anything
+outside this one repository, never spends more than $2 without stopping,
+never runs longer than 20 minutes unsupervised, and never gets to decide
+`Approved` or merge a pull request; those two gates are still 100% yours.
 
 ## Permissions and safety (Basic A)
 

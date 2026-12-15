@@ -1,0 +1,86 @@
+{
+  "name": "resume-task",
+  "nodes": [
+    {
+      "id": "trig1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "getwaiting",
+      "name": "Get Waiting For You Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Waiting for you&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "resumecmd",
+      "name": "Resume Unattended Agent",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "command": "=cd /Users/Aden.Aftab/ai-software-factory && python3 factory/runner/run_task.py resume {{ $json.number }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Waiting For You Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Waiting For You Issues": {
+      "main": [
+        [
+          {
+            "node": "Resume Unattended Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

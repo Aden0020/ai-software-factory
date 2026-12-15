@@ -1,0 +1,406 @@
+{
+  "name": "watch-stuck",
+  "nodes": [
+    {
+      "id": "trig1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "getbuilding2",
+      "name": "Get Building Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        -150
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Building&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "checkbuildingtimeout",
+      "name": "Check Building Timeout",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        -150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const output = [];\nconst now = Date.now();\nfor (let i = 0; i < items.length; i++) {{\n  const issue = items[i].json;\n  const updated = new Date(issue.updated_at).getTime();\n  const minutesIdle = (now - updated) / 60000;\n  if (minutesIdle > 30) {{\n    output.push({{ json: {{ number: issue.number, minutesIdle: Math.round(minutesIdle) }}, pairedItem: {{ item: i }} }});\n  }}\n}}\nreturn output;\n"
+      }
+    },
+    {
+      "id": "addstuck1",
+      "name": "Add Stuck Label (from Building)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        750,
+        -150
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Stuck\"] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapsestuck1",
+      "name": "Collapse After Add Stuck 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Check Building Timeout').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) { seen.add(num); output.push({ json: { number: num }, pairedItem: { item: i } }); }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removebuilding2",
+      "name": "Remove Building Label (timeout)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1250,
+        -150
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Building",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "commentstuck1",
+      "name": "Post Stuck Comment (from Building)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        -150
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: 'Basic B watchdog: this issue has been `Building` with no activity for over 30 minutes (the runner may have crashed or the machine may have restarted mid-run). Marking it Stuck for a human to look at directly.' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "getwaiting2",
+      "name": "Get Waiting For You Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        150
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Waiting for you&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "checkwaitingtimeout",
+      "name": "Check Waiting Timeout",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const output = [];\nconst now = Date.now();\nfor (let i = 0; i < items.length; i++) {{\n  const issue = items[i].json;\n  const updated = new Date(issue.updated_at).getTime();\n  const minutesIdle = (now - updated) / 60000;\n  if (minutesIdle > 30) {{\n    output.push({{ json: {{ number: issue.number, minutesIdle: Math.round(minutesIdle) }}, pairedItem: {{ item: i }} }});\n  }}\n}}\nreturn output;\n"
+      }
+    },
+    {
+      "id": "addstuck2",
+      "name": "Add Stuck Label (from Waiting)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        750,
+        150
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Stuck\"] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapsestuck2",
+      "name": "Collapse After Add Stuck 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Check Waiting Timeout').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) { seen.add(num); output.push({ json: { number: num }, pairedItem: { item: i } }); }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removewaiting2",
+      "name": "Remove Waiting Label (timeout)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1250,
+        150
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Waiting for you",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "commentstuck2",
+      "name": "Post Stuck Comment (from Waiting)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        150
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: 'Basic B watchdog: this issue has been `Waiting for you` for over 30 minutes with no reply. Marking it Stuck so it is clearly flagged for direct attention - comment to answer the agent\\'s question whenever you are ready, then relabel it back to `Waiting for you` to let it resume.' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Waiting For You Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Building Issues": {
+      "main": [
+        [
+          {
+            "node": "Check Building Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Building Timeout": {
+      "main": [
+        [
+          {
+            "node": "Add Stuck Label (from Building)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Stuck Label (from Building)": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Stuck 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Stuck 1": {
+      "main": [
+        [
+          {
+            "node": "Remove Building Label (timeout)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Building Label (timeout)": {
+      "main": [
+        [
+          {
+            "node": "Post Stuck Comment (from Building)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Waiting For You Issues": {
+      "main": [
+        [
+          {
+            "node": "Check Waiting Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Waiting Timeout": {
+      "main": [
+        [
+          {
+            "node": "Add Stuck Label (from Waiting)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Stuck Label (from Waiting)": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Stuck 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Stuck 2": {
+      "main": [
+        [
+          {
+            "node": "Remove Waiting Label (timeout)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Waiting Label (timeout)": {
+      "main": [
+        [
+          {
+            "node": "Post Stuck Comment (from Waiting)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

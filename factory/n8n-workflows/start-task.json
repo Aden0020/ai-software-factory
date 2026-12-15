@@ -172,7 +172,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ body: 'Start the coding agent on branch `issue-' + $('Pick Oldest Approved').item.json.number + '` for this task.\\n\\n---\\n*Posted by the start-task step.*' }) }}",
+        "jsonBody": "={{ JSON.stringify({ body: 'Starting the unattended coding agent on branch `issue-' + $('Pick Oldest Approved').item.json.number + '` now (Basic B). If it needs anything from you, it will ask here and move this issue to `Waiting for you`.\\n\\n---\\n*Posted by the start-task step.*' }) }}",
         "options": {}
       },
       "credentials": {
@@ -180,6 +180,19 @@
           "id": "gAIixA86F8Q7wjH3",
           "name": "Header Auth account"
         }
+      }
+    },
+    {
+      "id": "runagent",
+      "name": "Run Unattended Agent",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        2250,
+        0
+      ],
+      "parameters": {
+        "command": "=cd /Users/Aden.Aftab/ai-software-factory && python3 factory/runner/run_task.py start {{ $('Pick Oldest Approved').item.json.number }}"
       }
     }
   ],
@@ -266,6 +279,17 @@
         [
           {
             "node": "Post Start Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Start Comment": {
+      "main": [
+        [
+          {
+            "node": "Run Unattended Agent",
             "type": "main",
             "index": 0
           }
