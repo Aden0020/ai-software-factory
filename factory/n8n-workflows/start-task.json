@@ -1,0 +1,277 @@
+{
+  "name": "start-task",
+  "nodes": [
+    {
+      "id": "trig1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "getbuilding",
+      "name": "Get Building Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.github.com/search/issues?q=repo:Aden0020/ai-software-factory+is:issue+is:open+label:Building",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "checknothing",
+      "name": "Check Nothing Building",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = items[0].json;\nif (data.total_count > 0) {\n  return [];\n}\nreturn [{ json: { proceed: true } }];"
+      }
+    },
+    {
+      "id": "getapproved",
+      "name": "Get Approved Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        750,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.github.com/search/issues?q=repo:Aden0020/ai-software-factory+is:issue+is:open+label:Approved&sort=created&order=asc",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "pickoldest",
+      "name": "Pick Oldest Approved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = items[0].json;\nif (!data.items || data.items.length === 0) {\n  return [];\n}\nconst first = data.items[0];\nreturn [{ json: { number: first.number, title: first.title } }];"
+      }
+    },
+    {
+      "id": "addbuilding",
+      "name": "Add Building Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1250,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Building\"] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapse1",
+      "name": "Collapse After Add Building",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Pick Oldest Approved').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) {\n    seen.add(num);\n    output.push({ json: { ok: true }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removeapproved",
+      "name": "Remove Approved Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1750,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Pick Oldest Approved').item.json.number }}/labels/Approved",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "poststart",
+      "name": "Post Start Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Pick Oldest Approved').item.json.number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: 'Start the coding agent on branch `issue-' + $('Pick Oldest Approved').item.json.number + '` for this task.\\n\\n---\\n*Posted by the start-task step.*' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Building Issues": {
+      "main": [
+        [
+          {
+            "node": "Check Nothing Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Nothing Building": {
+      "main": [
+        [
+          {
+            "node": "Get Approved Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved Issues": {
+      "main": [
+        [
+          {
+            "node": "Pick Oldest Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Oldest Approved": {
+      "main": [
+        [
+          {
+            "node": "Add Building Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Building Label": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Building": {
+      "main": [
+        [
+          {
+            "node": "Remove Approved Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Approved Label": {
+      "main": [
+        [
+          {
+            "node": "Post Start Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

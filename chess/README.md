@@ -1,6 +1,15 @@
 # Chess (built by the factory)
 
-This folder is intentionally close to empty at the start. Everything in here
-is built by running real tasks through the factory in `../factory/` — see the
-repository's Issues for the task history (`Ideas` → ... → `Done`) and the
-merged pull requests for what each task actually changed.
+Everything in here is built by running real tasks through the factory in
+`../factory/` — see the repository's Issues for the task history
+(`Ideas` → ... → `Done`) and the merged pull requests for what each task
+actually changed.
+
+## Running it
+
+Open `index.html` in a browser (or serve the folder, e.g.
+`python3 -m http.server` from inside `chess/`).
+
+## Status
+
+- [x] [#1](https://github.com/Aden0020/ai-software-factory/issues/1) Show the chessboard and pieces, two players on one machine

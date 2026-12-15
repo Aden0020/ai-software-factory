@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chess</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #222;
+    color: #eee;
+    margin: 0;
+    padding: 24px;
+  }
+  h1 { margin: 0 0 8px; }
+  #turn {
+    margin-bottom: 16px;
+    font-size: 1.1em;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 64px);
+    grid-template-rows: repeat(8, 64px);
+    border: 4px solid #444;
+  }
+  .square {
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    user-select: none;
+    cursor: pointer;
+  }
+  .light { background: #eedcb6; }
+  .dark { background: #8b6b4a; }
+  .selected { outline: 4px solid #4caf50; outline-offset: -4px; }
+  .white-piece { color: #ffffff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+  .black-piece { color: #000000; }
+</style>
+</head>
+<body>
+  <h1>Chess</h1>
+  <div id="turn"></div>
+  <div id="board"></div>
+
+  <script>
+    const PIECES = {
+      wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+      bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟',
+    };
+
+    function initialBoard() {
+      const back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let col = 0; col < 8; col++) {
+        board[0][col] = 'b' + back[col];
+        board[1][col] = 'bP';
+        board[6][col] = 'wP';
+        board[7][col] = 'w' + back[col];
+      }
+      return board;
+    }
+
+    let board = initialBoard();
+    let turn = 'w'; // 'w' = white to move, 'b' = black to move
+    let selected = null; // { row, col } of the currently selected square
+
+    const boardEl = document.getElementById('board');
+    const turnEl = document.getElementById('turn');
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const square = document.createElement('div');
+          square.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
+          if (selected && selected.row === row && selected.col === col) {
+            square.classList.add('selected');
+          }
+          const piece = board[row][col];
+          if (piece) {
+            square.textContent = PIECES[piece];
+            square.classList.add(piece[0] === 'w' ? 'white-piece' : 'black-piece');
+          }
+          square.addEventListener('click', () => onSquareClick(row, col));
+          boardEl.appendChild(square);
+        }
+      }
+      turnEl.textContent = (turn === 'w' ? "White" : "Black") + "'s turn";
+    }
+
+    function onSquareClick(row, col) {
+      const piece = board[row][col];
+
+      if (selected) {
+        if (selected.row === row && selected.col === col) {
+          // clicking the selected square again deselects it
+          selected = null;
+          render();
+          return;
+        }
+        const movingPiece = board[selected.row][selected.col];
+        const isOwnPiece = piece && piece[0] === turn;
+        if (isOwnPiece) {
+          // switch selection to the other piece of the same color
+          selected = { row, col };
+          render();
+          return;
+        }
+        // move the selected piece to the target square (no legality checking yet)
+        board[row][col] = movingPiece;
+        board[selected.row][selected.col] = null;
+        selected = null;
+        turn = turn === 'w' ? 'b' : 'w';
+        render();
+        return;
+      }
+
+      if (piece && piece[0] === turn) {
+        selected = { row, col };
+        render();
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
