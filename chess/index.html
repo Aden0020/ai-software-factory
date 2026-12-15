@@ -19,11 +19,34 @@
     margin-bottom: 16px;
     font-size: 1.1em;
   }
+  #game-area {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+  }
   #board {
     display: grid;
     grid-template-columns: repeat(8, 64px);
     grid-template-rows: repeat(8, 64px);
     border: 4px solid #444;
+  }
+  #captured {
+    min-width: 160px;
+  }
+  .captured-group {
+    margin-bottom: 16px;
+  }
+  .captured-group h3 {
+    margin: 0 0 8px;
+    font-size: 0.95em;
+    color: #bbb;
+  }
+  .captured-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    font-size: 28px;
+    min-height: 36px;
   }
   .square {
     position: relative;
@@ -60,7 +83,19 @@
 <body>
   <h1>Chess</h1>
   <div id="turn"></div>
-  <div id="board"></div>
+  <div id="game-area">
+    <div id="board"></div>
+    <div id="captured">
+      <div class="captured-group">
+        <h3>White captured (<span id="white-captured-count">0</span>)</h3>
+        <div id="captured-by-white" class="captured-list"></div>
+      </div>
+      <div class="captured-group">
+        <h3>Black captured (<span id="black-captured-count">0</span>)</h3>
+        <div id="captured-by-black" class="captured-list"></div>
+      </div>
+    </div>
+  </div>
 
   <script>
     const PIECES = {
@@ -84,9 +119,15 @@
     let turn = 'w'; // 'w' = white to move, 'b' = black to move
     let selected = null; // { row, col } of the currently selected square
     let status = 'ongoing'; // 'ongoing' | 'check' | 'checkmate' | 'stalemate'
+    // captured.w = pieces captured BY white, captured.b = pieces captured BY black
+    let captured = { w: [], b: [] };
 
     const boardEl = document.getElementById('board');
     const turnEl = document.getElementById('turn');
+    const capturedByWhiteEl = document.getElementById('captured-by-white');
+    const capturedByBlackEl = document.getElementById('captured-by-black');
+    const whiteCapturedCountEl = document.getElementById('white-captured-count');
+    const blackCapturedCountEl = document.getElementById('black-captured-count');
 
     // No castling and no en passant - both explicitly out of scope for this task.
     function pathClear(b, fromRow, fromCol, toRow, toCol) {
@@ -262,6 +303,25 @@
       } else {
         turnEl.textContent = `${side}'s turn`;
       }
+
+      renderCaptured();
+    }
+
+    function renderCapturedList(el, pieces) {
+      el.innerHTML = '';
+      for (const piece of pieces) {
+        const span = document.createElement('span');
+        span.textContent = PIECES[piece];
+        span.classList.add(piece[0] === 'w' ? 'white-piece' : 'black-piece');
+        el.appendChild(span);
+      }
+    }
+
+    function renderCaptured() {
+      renderCapturedList(capturedByWhiteEl, captured.w);
+      renderCapturedList(capturedByBlackEl, captured.b);
+      whiteCapturedCountEl.textContent = captured.w.length;
+      blackCapturedCountEl.textContent = captured.b.length;
     }
 
     function onSquareClick(row, col) {
@@ -288,6 +348,9 @@
           // illegal destination, or it would leave your own king in check:
           // ignore the click, keep the piece selected
           return;
+        }
+        if (piece) {
+          captured[turn].push(piece);
         }
         board[row][col] = movingPiece;
         board[selected.row][selected.col] = null;
