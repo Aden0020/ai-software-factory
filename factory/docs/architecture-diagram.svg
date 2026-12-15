@@ -1,0 +1,157 @@
+<svg viewBox="0 0 1400 980" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="980" fill="#ffffff"/>
+
+  <text x="700" y="42" text-anchor="middle" font-size="26" font-weight="700" fill="#111827">AI Software Factory — Basic A Architecture</text>
+  <text x="700" y="68" text-anchor="middle" font-size="15" fill="#6b7280">Chess case · GitHub + n8n + Ollama (llama3.2) + a human in the loop</text>
+
+  <!-- You (human) box -->
+  <rect x="40" y="100" width="280" height="170" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="180" y="128" text-anchor="middle" font-size="18" font-weight="700" fill="#1e3a8a">You (human)</text>
+  <text x="60" y="155" font-size="13.5" fill="#1e3a8a">• Writes rough "Ideas" issues</text>
+  <text x="60" y="177" font-size="13.5" fill="#1e3a8a">• Approves specs — only you can</text>
+  <text x="60" y="199" font-size="13.5" fill="#1e3a8a">• Starts the coding agent by hand</text>
+  <text x="60" y="221" font-size="13.5" fill="#1e3a8a">• Reviews and merges every PR</text>
+  <text x="60" y="243" font-size="13.5" fill="#1e3a8a">• Answers the agent's questions live</text>
+
+  <!-- Coding agent box -->
+  <rect x="40" y="310" width="280" height="110" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="180" y="338" text-anchor="middle" font-size="16" font-weight="700" fill="#92400e">Coding agent (local)</text>
+  <text x="60" y="362" font-size="13.5" fill="#92400e">• Runs unsandboxed, your shell + git</text>
+  <text x="60" y="384" font-size="13.5" fill="#92400e">• Builds on branch issue-N</text>
+  <text x="60" y="406" font-size="13.5" fill="#92400e">• Pushes the branch, opens a PR</text>
+
+  <!-- GitHub box -->
+  <rect x="560" y="90" width="280" height="200" rx="10" fill="#f6f8fa" stroke="#24292f" stroke-width="2.5"/>
+  <text x="700" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">GitHub</text>
+  <text x="580" y="146" font-size="13.5" fill="#111827">• Issue = a specification</text>
+  <text x="580" y="168" font-size="13.5" fill="#111827">• Label = the task's state</text>
+  <text x="580" y="190" font-size="13.5" fill="#111827">• Comments = AI's Q&amp;A with you</text>
+  <text x="580" y="212" font-size="13.5" fill="#111827">• Pull request = the result</text>
+  <text x="580" y="240" font-size="12.5" fill="#6b7280" font-style="italic">single source of truth —</text>
+  <text x="580" y="258" font-size="12.5" fill="#6b7280" font-style="italic">no other shared state anywhere</text>
+
+  <!-- n8n box -->
+  <rect x="1080" y="90" width="280" height="200" rx="10" fill="#fff1f4" stroke="#ea4b71" stroke-width="2.5"/>
+  <text x="1220" y="118" text-anchor="middle" font-size="18" font-weight="700" fill="#9f1239">n8n (orchestrator)</text>
+  <text x="1100" y="146" font-size="13.5" fill="#9f1239">• Polls GitHub on a schedule</text>
+  <text x="1100" y="168" font-size="13.5" fill="#9f1239">  (pull-based — no public webhook)</text>
+  <text x="1100" y="192" font-size="13.5" fill="#9f1239">• 3 workflows: refine-task,</text>
+  <text x="1100" y="212" font-size="13.5" fill="#9f1239">  start-task, track-pull-requests</text>
+  <text x="1100" y="236" font-size="13.5" fill="#9f1239">• Only moves labels + posts</text>
+  <text x="1100" y="256" font-size="13.5" fill="#9f1239">  comments — never merges</text>
+
+  <!-- Ollama box -->
+  <rect x="1080" y="330" width="280" height="110" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+  <text x="1220" y="358" text-anchor="middle" font-size="16" font-weight="700" fill="#065f46">Ollama — llama3.2 (local)</text>
+  <text x="1100" y="382" font-size="13.5" fill="#065f46">• Writes the spec + questions</text>
+  <text x="1100" y="404" font-size="13.5" fill="#065f46">• Advisory only — never sets Approved</text>
+
+  <!-- Arrows -->
+  <!-- GitHub <-> n8n -->
+  <line x1="840" y1="150" x2="1075" y2="150" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="957" y="140" text-anchor="middle" font-size="12" fill="#374151">polls every few min</text>
+  <line x1="1075" y1="200" x2="840" y2="200" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="957" y="218" text-anchor="middle" font-size="12" fill="#374151">relabels + comments</text>
+
+  <!-- n8n <-> Ollama -->
+  <line x1="1220" y1="290" x2="1220" y2="325" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1300" y="312" text-anchor="middle" font-size="12" fill="#374151">REST call</text>
+  <line x1="1245" y1="325" x2="1245" y2="290" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1150" y="312" text-anchor="middle" font-size="12" fill="#374151">spec text</text>
+
+  <!-- You <-> GitHub -->
+  <line x1="325" y1="150" x2="555" y2="150" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="440" y="140" text-anchor="middle" font-size="12" fill="#374151">creates / approves</text>
+  <line x1="555" y1="200" x2="325" y2="200" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="440" y="218" text-anchor="middle" font-size="12" fill="#374151">Ready for approval / Your QA</text>
+
+  <!-- You <-> Coding agent -->
+  <line x1="180" y1="275" x2="180" y2="305" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="250" y="295" text-anchor="middle" font-size="12" fill="#374151">starts by hand</text>
+
+  <!-- Coding agent <-> GitHub -->
+  <line x1="320" y1="360" x2="700" y2="300" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="520" y="350" text-anchor="middle" font-size="12" fill="#374151">push branch + open PR</text>
+
+  <!-- State machine strip -->
+  <text x="700" y="500" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">State machine — the label is the only state a task has</text>
+
+  <!-- state boxes -->
+  <g font-size="13" font-weight="700">
+    <rect x="30"   y="530" width="160" height="60" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+    <text x="110" y="565" text-anchor="middle" fill="#1e3a8a">Ideas</text>
+
+    <rect x="225" y="530" width="160" height="60" rx="8" fill="#fff1f4" stroke="#ea4b71" stroke-width="2"/>
+    <text x="305" y="565" text-anchor="middle" fill="#9f1239">Refining</text>
+
+    <rect x="420" y="530" width="180" height="60" rx="8" fill="#fff1f4" stroke="#ea4b71" stroke-width="2"/>
+    <text x="510" y="558" text-anchor="middle" fill="#9f1239">Ready for</text>
+    <text x="510" y="575" text-anchor="middle" fill="#9f1239">approval</text>
+
+    <rect x="635" y="524" width="160" height="72" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+    <text x="715" y="555" text-anchor="middle" fill="#1e3a8a">Approved</text>
+    <text x="715" y="573" text-anchor="middle" font-size="10.5" font-weight="400" font-style="italic" fill="#1e3a8a">only you set this</text>
+
+    <rect x="830" y="530" width="160" height="60" rx="8" fill="#fff1f4" stroke="#ea4b71" stroke-width="2"/>
+    <text x="910" y="565" text-anchor="middle" fill="#9f1239">Building</text>
+
+    <rect x="1025" y="530" width="160" height="60" rx="8" fill="#fff1f4" stroke="#ea4b71" stroke-width="2"/>
+    <text x="1105" y="565" text-anchor="middle" fill="#9f1239">Your QA</text>
+
+    <rect x="1220" y="530" width="150" height="60" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <text x="1295" y="565" text-anchor="middle" fill="#166534">Done</text>
+  </g>
+
+  <!-- arrows between state boxes -->
+  <line x1="190" y1="560" x2="222" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="385" y1="560" x2="417" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="600" y1="560" x2="632" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="795" y1="560" x2="827" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="990" y1="560" x2="1022" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1185" y1="560" x2="1217" y2="560" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- setter labels under each transition -->
+  <g font-size="11" fill="#6b7280" text-anchor="middle">
+    <text x="305" y="612">set by n8n (refine-task)</text>
+    <text x="510" y="612">set by n8n (refine-task)</text>
+    <text x="715" y="612" font-weight="700" fill="#1e3a8a">set by you — human gate</text>
+    <text x="910" y="612">set by n8n (start-task)</text>
+    <text x="1105" y="612">set by n8n (track-pull-requests)</text>
+    <text x="1295" y="612">set by n8n (track-pull-requests)</text>
+  </g>
+
+  <!-- unused states note -->
+  <rect x="30" y="650" width="1340" height="50" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="700" y="680" text-anchor="middle" font-size="13" fill="#4b5563">
+    "Waiting for you" and "Stuck" (from the assignment's full state diagram) are unused in Basic A: you run the coding agent live and answer its questions directly, so there is nothing for n8n to track or time out.
+  </text>
+
+  <!-- permissions / safety box -->
+  <text x="700" y="735" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Permissions &amp; safety</text>
+
+  <rect x="30"  y="755" width="430" height="110" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="245" y="780" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">n8n never merges</text>
+  <text x="50"  y="802" font-size="12.5" fill="#7f1d1d">track-pull-requests only *observes*</text>
+  <text x="50"  y="820" font-size="12.5" fill="#7f1d1d">merges you performed yourself on</text>
+  <text x="50"  y="838" font-size="12.5" fill="#7f1d1d">GitHub.</text>
+
+  <rect x="485" y="755" width="430" height="110" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="700" y="780" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">AI step never approves</text>
+  <text x="505" y="802" font-size="12.5" fill="#7f1d1d">The AI refinement step can only move</text>
+  <text x="505" y="820" font-size="12.5" fill="#7f1d1d">a task between Refining and Ready for</text>
+  <text x="505" y="838" font-size="12.5" fill="#7f1d1d">approval — never to Approved.</text>
+
+  <rect x="940" y="755" width="430" height="110" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="1155" y="780" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">Scoped GitHub token</text>
+  <text x="960" y="802" font-size="12.5" fill="#7f1d1d">Fine-grained PAT, one repository only:</text>
+  <text x="960" y="820" font-size="12.5" fill="#7f1d1d">Issues/PRs read-write, Contents</text>
+  <text x="960" y="838" font-size="12.5" fill="#7f1d1d">read-only.</text>
+
+  <text x="700" y="910" text-anchor="middle" font-size="12" fill="#9ca3af">AI agenter og automatisering E26 — ai-software-factory (Basic A)</text>
+</svg>

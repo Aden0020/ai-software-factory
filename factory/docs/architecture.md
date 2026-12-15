@@ -1,5 +1,7 @@
 # Architecture — Basic A (manual factory)
 
+![Architecture diagram](architecture-diagram.svg)
+
 ## The four parts
 
 - **GitHub** holds everything the factory knows about a task. An issue is a
