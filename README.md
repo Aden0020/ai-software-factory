@@ -51,11 +51,14 @@ full architecture, state machine, and permissions model.
    to python3/claude - so instead of n8n running the agent directly, you run
    a small bridge on the host yourself:
    ```
-   export GITHUB_TOKEN=<same fine-grained PAT value as the n8n credential above>
-   claude auth login   # once, if this machine's claude CLI isn't already logged in
-   python3 factory/runner/bridge.py
+   claude auth login          # once, if this machine's claude CLI isn't already logged in
+   factory/runner/start-bridge.sh
    ```
-   Leave that running (it listens on `localhost:8765`, which the container
+   The launcher prompts for `GITHUB_TOKEN` (same fine-grained PAT value as
+   the n8n credential above) with hidden input if it isn't already exported,
+   then starts `bridge.py`.
+
+   Leave it running (it listens on `localhost:8765`, which the container
    reaches at `http://host.docker.internal:8765`) for as long as you want
    Basic B active. `start-task` and `resume-task`'s HTTP Request nodes call
    it automatically from there.
