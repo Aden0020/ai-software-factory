@@ -1,0 +1,396 @@
+{
+  "name": "track-pull-requests",
+  "nodes": [
+    {
+      "id": "trig1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "getbuilding",
+      "name": "Get Building Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        -150
+      ],
+      "parameters": {
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Building&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "findpr",
+      "name": "Find Open PR For Branch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        -150
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/search/issues?q=repo:Aden0020/ai-software-factory+is:pr+is:open+head:issue-{{ $json.number }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "haspr",
+      "name": "Has Open PR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        -150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const output = [];\nfor (let i = 0; i < items.length; i++) {\n  const data = items[i].json;\n  if (data.items && data.items.length > 0) {\n    const issue = $('Get Building Issues').itemMatching(i);\n    output.push({ json: { number: issue.json.number }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "addqa",
+      "name": "Add Your QA Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Your QA\"] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapse1",
+      "name": "Collapse After Add QA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Has Open PR').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) {\n    seen.add(num);\n    output.push({ json: { number: num }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removebuilding",
+      "name": "Remove Building Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        -200
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Building",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "getqa",
+      "name": "Get Your QA Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        150
+      ],
+      "parameters": {
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Your QA&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "findmergedpr",
+      "name": "Find Merged PR For Branch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        150
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/search/issues?q=repo:Aden0020/ai-software-factory+is:pr+is:merged+head:issue-{{ $json.number }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "ismerged",
+      "name": "Is Merged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const output = [];\nfor (let i = 0; i < items.length; i++) {\n  const data = items[i].json;\n  if (data.items && data.items.length > 0) {\n    const issue = $('Get Your QA Issues').itemMatching(i);\n    output.push({ json: { number: issue.json.number }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "adddone",
+      "name": "Add Done Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        150
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Done\"] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapse2",
+      "name": "Collapse After Add Done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        150
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Is Merged').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) {\n    seen.add(num);\n    output.push({ json: { number: num }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removeqa",
+      "name": "Remove Your QA Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        150
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Your%20QA",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Building Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Your QA Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Building Issues": {
+      "main": [
+        [
+          {
+            "node": "Find Open PR For Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Open PR For Branch": {
+      "main": [
+        [
+          {
+            "node": "Has Open PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Open PR": {
+      "main": [
+        [
+          {
+            "node": "Add Your QA Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Your QA Label": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add QA": {
+      "main": [
+        [
+          {
+            "node": "Remove Building Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Your QA Issues": {
+      "main": [
+        [
+          {
+            "node": "Find Merged PR For Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Merged PR For Branch": {
+      "main": [
+        [
+          {
+            "node": "Is Merged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Merged": {
+      "main": [
+        [
+          {
+            "node": "Add Done Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Done Label": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Done": {
+      "main": [
+        [
+          {
+            "node": "Remove Your QA Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
