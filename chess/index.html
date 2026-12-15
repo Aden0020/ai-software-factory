@@ -19,6 +19,12 @@
     margin-bottom: 16px;
     font-size: 1.1em;
   }
+  #new-game {
+    margin-bottom: 16px;
+    font-size: 1em;
+    padding: 6px 16px;
+    cursor: pointer;
+  }
   #game-area {
     display: flex;
     align-items: flex-start;
@@ -82,6 +88,7 @@
 </head>
 <body>
   <h1>Chess</h1>
+  <button id="new-game">New Game</button>
   <div id="turn"></div>
   <div id="game-area">
     <div id="board"></div>
@@ -124,6 +131,7 @@
 
     const boardEl = document.getElementById('board');
     const turnEl = document.getElementById('turn');
+    const newGameEl = document.getElementById('new-game');
     const capturedByWhiteEl = document.getElementById('captured-by-white');
     const capturedByBlackEl = document.getElementById('captured-by-black');
     const whiteCapturedCountEl = document.getElementById('white-captured-count');
@@ -370,6 +378,17 @@
         render();
       }
     }
+
+    function newGame() {
+      board = initialBoard();
+      turn = 'w';
+      selected = null;
+      status = 'ongoing';
+      captured = { w: [], b: [] };
+      render();
+    }
+
+    newGameEl.addEventListener('click', newGame);
 
     render();
   </script>

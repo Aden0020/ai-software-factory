@@ -17,3 +17,4 @@ Open `index.html` in a browser (or serve the folder, e.g.
 - [x] [#5](https://github.com/Aden0020/ai-software-factory/issues/5) Detect check, checkmate and stalemate
 - [x] [#6](https://github.com/Aden0020/ai-software-factory/issues/6) Highlight legal destination squares for the selected piece
 - [x] [#7](https://github.com/Aden0020/ai-software-factory/issues/7) Show captured pieces next to the board
+- [x] [#12](https://github.com/Aden0020/ai-software-factory/issues/12) Add a New Game button that resets the board
