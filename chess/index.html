@@ -38,6 +38,7 @@
   .light { background: #eedcb6; }
   .dark { background: #8b6b4a; }
   .selected { outline: 4px solid #4caf50; outline-offset: -4px; }
+  .in-check { background: #c0392b; }
   .white-piece { color: #ffffff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
   .black-piece { color: #000000; }
 </style>
@@ -68,30 +69,32 @@
     let board = initialBoard();
     let turn = 'w'; // 'w' = white to move, 'b' = black to move
     let selected = null; // { row, col } of the currently selected square
+    let status = 'ongoing'; // 'ongoing' | 'check' | 'checkmate' | 'stalemate'
 
     const boardEl = document.getElementById('board');
     const turnEl = document.getElementById('turn');
 
-    // No check/checkmate/stalemate logic here - that's a separate task (see issue #5).
     // No castling and no en passant - both explicitly out of scope for this task.
-    function pathClear(fromRow, fromCol, toRow, toCol) {
+    function pathClear(b, fromRow, fromCol, toRow, toCol) {
       const dr = Math.sign(toRow - fromRow);
       const dc = Math.sign(toCol - fromCol);
       let row = fromRow + dr;
       let col = fromCol + dc;
       while (row !== toRow || col !== toCol) {
-        if (board[row][col]) return false;
+        if (b[row][col]) return false;
         row += dr;
         col += dc;
       }
       return true;
     }
 
-    function isLegalMove(fromRow, fromCol, toRow, toCol) {
-      const piece = board[fromRow][fromCol];
+    // Raw piece-movement rules only - does not consider whether the move
+    // would leave the mover's own king in check. See isFullyLegalMove for that.
+    function isLegalMove(b, fromRow, fromCol, toRow, toCol) {
+      const piece = b[fromRow][fromCol];
       const color = piece[0];
       const type = piece[1];
-      const target = board[toRow][toCol];
+      const target = b[toRow][toCol];
       if (target && target[0] === color) return false;
 
       const dr = toRow - fromRow;
@@ -103,7 +106,7 @@
           const startRow = color === 'w' ? 6 : 1;
           if (dc === 0 && !target) {
             if (dr === direction) return true;
-            if (dr === 2 * direction && fromRow === startRow && !board[fromRow + direction][fromCol]) {
+            if (dr === 2 * direction && fromRow === startRow && !b[fromRow + direction][fromCol]) {
               return true;
             }
             return false;
@@ -116,11 +119,11 @@
         case 'N':
           return (Math.abs(dr) === 1 && Math.abs(dc) === 2) || (Math.abs(dr) === 2 && Math.abs(dc) === 1);
         case 'B':
-          return Math.abs(dr) === Math.abs(dc) && pathClear(fromRow, fromCol, toRow, toCol);
+          return Math.abs(dr) === Math.abs(dc) && pathClear(b, fromRow, fromCol, toRow, toCol);
         case 'R':
-          return (dr === 0 || dc === 0) && pathClear(fromRow, fromCol, toRow, toCol);
+          return (dr === 0 || dc === 0) && pathClear(b, fromRow, fromCol, toRow, toCol);
         case 'Q':
-          return (Math.abs(dr) === Math.abs(dc) || dr === 0 || dc === 0) && pathClear(fromRow, fromCol, toRow, toCol);
+          return (Math.abs(dr) === Math.abs(dc) || dr === 0 || dc === 0) && pathClear(b, fromRow, fromCol, toRow, toCol);
         case 'K':
           return Math.abs(dr) <= 1 && Math.abs(dc) <= 1 && (dr !== 0 || dc !== 0);
         default:
@@ -128,14 +131,87 @@
       }
     }
 
+    function cloneBoard(b) {
+      return b.map((row) => row.slice());
+    }
+
+    function findKing(b, color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (b[r][c] === color + 'K') return { row: r, col: c };
+        }
+      }
+      return null;
+    }
+
+    function isKingInCheck(b, color) {
+      const king = findKing(b, color);
+      if (!king) return false;
+      const opponent = color === 'w' ? 'b' : 'w';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && p[0] === opponent && isLegalMove(b, r, c, king.row, king.col)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function wouldLeaveOwnKingInCheck(b, fromRow, fromCol, toRow, toCol) {
+      const piece = b[fromRow][fromCol];
+      const sim = cloneBoard(b);
+      sim[toRow][toCol] = piece;
+      sim[fromRow][fromCol] = null;
+      return isKingInCheck(sim, piece[0]);
+    }
+
+    // A move is only truly legal if it also doesn't leave the mover's own
+    // king in check - that's what makes "no legal moves" meaningful for
+    // checkmate/stalemate detection below.
+    function isFullyLegalMove(b, fromRow, fromCol, toRow, toCol) {
+      return isLegalMove(b, fromRow, fromCol, toRow, toCol)
+        && !wouldLeaveOwnKingInCheck(b, fromRow, fromCol, toRow, toCol);
+    }
+
+    function hasAnyLegalMove(b, color) {
+      for (let fr = 0; fr < 8; fr++) {
+        for (let fc = 0; fc < 8; fc++) {
+          const p = b[fr][fc];
+          if (!p || p[0] !== color) continue;
+          for (let tr = 0; tr < 8; tr++) {
+            for (let tc = 0; tc < 8; tc++) {
+              if (isFullyLegalMove(b, fr, fc, tr, tc)) return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    // Returns 'checkmate', 'stalemate', 'check' or 'ongoing' for the side
+    // about to move.
+    function getGameStatus(b, color) {
+      const inCheck = isKingInCheck(b, color);
+      if (!hasAnyLegalMove(b, color)) {
+        return inCheck ? 'checkmate' : 'stalemate';
+      }
+      return inCheck ? 'check' : 'ongoing';
+    }
+
     function render() {
       boardEl.innerHTML = '';
+      const checkedKing = (status === 'check' || status === 'checkmate') ? findKing(board, turn) : null;
       for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
           const square = document.createElement('div');
           square.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
           if (selected && selected.row === row && selected.col === col) {
             square.classList.add('selected');
+          }
+          if (checkedKing && checkedKing.row === row && checkedKing.col === col) {
+            square.classList.add('in-check');
           }
           const piece = board[row][col];
           if (piece) {
@@ -146,10 +222,23 @@
           boardEl.appendChild(square);
         }
       }
-      turnEl.textContent = (turn === 'w' ? "White" : "Black") + "'s turn";
+
+      const side = turn === 'w' ? 'White' : 'Black';
+      if (status === 'checkmate') {
+        const winner = turn === 'w' ? 'Black' : 'White';
+        turnEl.textContent = `Checkmate - ${winner} wins`;
+      } else if (status === 'stalemate') {
+        turnEl.textContent = 'Stalemate - draw';
+      } else if (status === 'check') {
+        turnEl.textContent = `${side}'s turn - Check!`;
+      } else {
+        turnEl.textContent = `${side}'s turn`;
+      }
     }
 
     function onSquareClick(row, col) {
+      if (status === 'checkmate' || status === 'stalemate') return;
+
       const piece = board[row][col];
 
       if (selected) {
@@ -167,8 +256,9 @@
           render();
           return;
         }
-        if (!isLegalMove(selected.row, selected.col, row, col)) {
-          // illegal destination: ignore the click, keep the piece selected
+        if (!isFullyLegalMove(board, selected.row, selected.col, row, col)) {
+          // illegal destination, or it would leave your own king in check:
+          // ignore the click, keep the piece selected
           return;
         }
         board[row][col] = movingPiece;
@@ -179,6 +269,7 @@
         }
         selected = null;
         turn = turn === 'w' ? 'b' : 'w';
+        status = getGameStatus(board, turn);
         render();
         return;
       }
