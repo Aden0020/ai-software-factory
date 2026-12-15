@@ -260,6 +260,11 @@ def handle_result(issue_number, raw_output, timed_out):
         set_label(issue_number, "Waiting for you", "Stuck")
         return
 
+    # A resumed run starts out labelled "Waiting for you", not "Building" -
+    # make sure it ends up "Building" either way, since track-pull-requests
+    # only looks at Building/Your QA issues and would otherwise never see
+    # this one again despite its PR already being open.
+    set_label(issue_number, "Waiting for you", "Building")
     print(f"issue #{issue_number}: PR #{prs[0]['number']} opened, handing off to track-pull-requests")
 
 
