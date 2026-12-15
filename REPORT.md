@@ -49,14 +49,38 @@ aldrig selv.
 
 ## 2. Coding agent og modelvalg
 
-Coding agent'en er Claude Code, i Basic A kørt interaktivt af mig mod hvert
-`Building`-mærket issue, i Basic B startet ubemandet af runneren (`claude -p
-... --dangerously-skip-permissions`, se §3). AI-*forfinings*trinnet kører på
-en lokal Ollama-model (`llama3.2`) i stedet for en hosted API, primært på
-grund af en hardwarebegrænsning — udviklingsmaskinen har 8 GB RAM, hvilket
-udelukker de fleste større lokale modeller og gør en lokal, gratis, altid
-tilgængelig model til det praktiske valg frem for en betalt ekstern API til
-et trin, der kører på hvert eneste issue.
+**Coding agent: Claude Code.** Valgt frem for alternativet Codex CLI, fordi
+jeg allerede kendte Claude Code's print-mode (`-p`) og session-genoptagelse
+(`--session-id`/`--resume`) indgående, hvilket er præcis de to ting, Basic
+B's runner bygger på: en kørsel, der kan stoppes, stille et spørgsmål, og
+genoptages i samme samtale, når et menneske har svaret. I Basic A kører jeg
+den interaktivt mod hvert `Building`-mærket issue; i Basic B starter
+runneren den ubemandet (se §3).
+
+**Evner, pris og begrænsninger ved coding agent'en:** `--dangerously-skip-permissions`
+er en nødvendighed i Basic B, ikke et bekvemmelighedsvalg — der er intet
+menneske til stede til at godkende værktøjskald undervejs i en ubemandet
+kørsel. Det holdes i skak af tre hårde grænser, jeg selv sætter udefra:
+`--max-budget-usd 2.00` per kørsel, en 20-minutters wall-clock timeout
+runneren selv håndhæver, og `--add-dir` begrænset til kun dette ene
+repository. En reel kapacitetsbegrænsning er, at der ikke er noget
+browser-miljø til stede i en ubemandet kørsel — agenten kan derfor ikke
+selv åbne skakspillet i en browser og klikke sig igennem det, og må i
+stedet bevise sin egen logik med en selvskrevet Node.js-testsele (se issue
+#12's PR #13 for et konkret eksempel). Det er en reel begrænsning for
+hvilke opgavetyper, der egner sig til ubemandet kørsel: rent
+logik-/tilstandsarbejde fungerer fint, UI-adfærd, der kræver et rigtigt
+browser-miljø at verificere, ville ikke.
+
+**AI-forfiningstrinnet** kører på en lokal Ollama-model (`llama3.2`) i
+stedet for en hosted API, primært på grund af en hardwarebegrænsning —
+udviklingsmaskinen har 8 GB RAM, hvilket udelukker de fleste større lokale
+modeller og gør en lokal, gratis, altid tilgængelig model til det praktiske
+valg frem for en betalt ekstern API til et trin, der kører på hvert eneste
+issue. Prisen for dette valg ses direkte i §4's evaluering: en mindre,
+lokal model er mere tilbøjelig til at overse afhængigheder og opfinde
+scope end en større hosted model ville være — netop derfor er den
+menneskelige godkendelsesport i tilstandsmaskinen ikke til forhandling.
 
 ## 3. Specifikationsskabelon, AI-prompt og runner
 
