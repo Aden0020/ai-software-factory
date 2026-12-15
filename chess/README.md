@@ -13,3 +13,4 @@ Open `index.html` in a browser (or serve the folder, e.g.
 ## Status
 
 - [x] [#1](https://github.com/Aden0020/ai-software-factory/issues/1) Show the chessboard and pieces, two players on one machine
+- [x] [#4](https://github.com/Aden0020/ai-software-factory/issues/4) Enforce legal piece movement

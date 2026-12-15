@@ -72,6 +72,62 @@
     const boardEl = document.getElementById('board');
     const turnEl = document.getElementById('turn');
 
+    // No check/checkmate/stalemate logic here - that's a separate task (see issue #5).
+    // No castling and no en passant - both explicitly out of scope for this task.
+    function pathClear(fromRow, fromCol, toRow, toCol) {
+      const dr = Math.sign(toRow - fromRow);
+      const dc = Math.sign(toCol - fromCol);
+      let row = fromRow + dr;
+      let col = fromCol + dc;
+      while (row !== toRow || col !== toCol) {
+        if (board[row][col]) return false;
+        row += dr;
+        col += dc;
+      }
+      return true;
+    }
+
+    function isLegalMove(fromRow, fromCol, toRow, toCol) {
+      const piece = board[fromRow][fromCol];
+      const color = piece[0];
+      const type = piece[1];
+      const target = board[toRow][toCol];
+      if (target && target[0] === color) return false;
+
+      const dr = toRow - fromRow;
+      const dc = toCol - fromCol;
+
+      switch (type) {
+        case 'P': {
+          const direction = color === 'w' ? -1 : 1;
+          const startRow = color === 'w' ? 6 : 1;
+          if (dc === 0 && !target) {
+            if (dr === direction) return true;
+            if (dr === 2 * direction && fromRow === startRow && !board[fromRow + direction][fromCol]) {
+              return true;
+            }
+            return false;
+          }
+          if (Math.abs(dc) === 1 && dr === direction && target && target[0] !== color) {
+            return true;
+          }
+          return false;
+        }
+        case 'N':
+          return (Math.abs(dr) === 1 && Math.abs(dc) === 2) || (Math.abs(dr) === 2 && Math.abs(dc) === 1);
+        case 'B':
+          return Math.abs(dr) === Math.abs(dc) && pathClear(fromRow, fromCol, toRow, toCol);
+        case 'R':
+          return (dr === 0 || dc === 0) && pathClear(fromRow, fromCol, toRow, toCol);
+        case 'Q':
+          return (Math.abs(dr) === Math.abs(dc) || dr === 0 || dc === 0) && pathClear(fromRow, fromCol, toRow, toCol);
+        case 'K':
+          return Math.abs(dr) <= 1 && Math.abs(dc) <= 1 && (dr !== 0 || dc !== 0);
+        default:
+          return false;
+      }
+    }
+
     function render() {
       boardEl.innerHTML = '';
       for (let row = 0; row < 8; row++) {
@@ -111,9 +167,16 @@
           render();
           return;
         }
-        // move the selected piece to the target square (no legality checking yet)
+        if (!isLegalMove(selected.row, selected.col, row, col)) {
+          // illegal destination: ignore the click, keep the piece selected
+          return;
+        }
         board[row][col] = movingPiece;
         board[selected.row][selected.col] = null;
+        // pawn promotion: auto-promote to queen on reaching the last rank
+        if (movingPiece[1] === 'P' && (row === 0 || row === 7)) {
+          board[row][col] = movingPiece[0] + 'Q';
+        }
         selected = null;
         turn = turn === 'w' ? 'b' : 'w';
         render();
