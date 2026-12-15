@@ -15,3 +15,4 @@ Open `index.html` in a browser (or serve the folder, e.g.
 - [x] [#1](https://github.com/Aden0020/ai-software-factory/issues/1) Show the chessboard and pieces, two players on one machine
 - [x] [#4](https://github.com/Aden0020/ai-software-factory/issues/4) Enforce legal piece movement
 - [x] [#5](https://github.com/Aden0020/ai-software-factory/issues/5) Detect check, checkmate and stalemate
+- [x] [#6](https://github.com/Aden0020/ai-software-factory/issues/6) Highlight legal destination squares for the selected piece
