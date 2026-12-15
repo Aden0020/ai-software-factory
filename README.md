@@ -54,9 +54,12 @@ full architecture, state machine, and permissions model.
    claude auth login          # once, if this machine's claude CLI isn't already logged in
    factory/runner/start-bridge.sh
    ```
-   The launcher prompts for `GITHUB_TOKEN` (same fine-grained PAT value as
-   the n8n credential above) with hidden input if it isn't already exported,
-   then starts `bridge.py`.
+   The launcher reads `GITHUB_TOKEN` from a plain text file at
+   `~/.ai-software-factory-github-token` (same fine-grained PAT as the n8n
+   credential above - create the file with any text editor, contents
+   nothing but the token) if the variable isn't already exported, checks it
+   against GitHub immediately so you get a clear pass/fail before anything
+   else runs, then starts `bridge.py`.
 
    Leave it running (it listens on `localhost:8765`, which the container
    reaches at `http://host.docker.internal:8765`) for as long as you want

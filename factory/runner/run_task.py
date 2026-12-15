@@ -72,6 +72,17 @@ def gh_request(method, path, body=None):
         if e.code == 422:
             # e.g. removing a label that isn't currently on the issue - harmless
             return None
+        if e.code == 401:
+            # Diagnostic only: length and prefix are not sensitive on their own
+            # (GitHub token prefixes are a public format marker), never the
+            # rest of the value. Helps tell "empty/missing" apart from
+            # "wrong/revoked" without ever printing a usable secret.
+            print(
+                f"GITHUB_TOKEN diagnostic: length={len(GITHUB_TOKEN)} "
+                f"prefix={GITHUB_TOKEN[:12]!r} "
+                f"body={e.read()[:500]!r}",
+                file=sys.stderr,
+            )
         raise
 
 
