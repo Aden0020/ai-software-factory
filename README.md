@@ -34,6 +34,7 @@ full architecture, state machine, and permissions model.
 | `factory/ai-step-prompt.md` | The AI step's prompt + an example output |
 | `factory/docs/architecture.md` | Architecture, state machine, permissions (Basic A + B) |
 | `factory/runner/run_task.py` | Basic B's unattended runner (start / resume) |
+| `factory/runner/bridge.py` | Host-side HTTP bridge n8n's Docker container calls into |
 | `chess/` | The chess game, built entirely through the factory |
 | `REPORT.md` / `factory/docs/report.pdf` | The exam report |
 
@@ -46,9 +47,15 @@ full architecture, state machine, and permissions model.
 2. Import the 5 workflows from `factory/n8n-workflows/` (Import from File),
    wire each HTTP Request node to your own credential, and activate them.
 3. Open an issue with label `Ideas` — the factory takes it from there.
-4. For Basic B, the machine running n8n also needs: the `claude` CLI
-   authenticated (`claude auth login`), and a `GITHUB_TOKEN` environment
-   variable set to the same fine-grained PAT value used for the n8n
-   credential above, in the environment n8n's own process runs in (restart
-   n8n after setting it) — `factory/runner/run_task.py` runs directly on
-   that machine and talks to the GitHub REST API itself.
+4. Basic B's n8n runs self-hosted in Docker with no access to this repo or
+   to python3/claude - so instead of n8n running the agent directly, you run
+   a small bridge on the host yourself:
+   ```
+   export GITHUB_TOKEN=<same fine-grained PAT value as the n8n credential above>
+   claude auth login   # once, if this machine's claude CLI isn't already logged in
+   python3 factory/runner/bridge.py
+   ```
+   Leave that running (it listens on `localhost:8765`, which the container
+   reaches at `http://host.docker.internal:8765`) for as long as you want
+   Basic B active. `start-task` and `resume-task`'s HTTP Request nodes call
+   it automatically from there.

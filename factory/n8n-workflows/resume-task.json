@@ -47,14 +47,18 @@
     {
       "id": "resumecmd",
       "name": "Resume Unattended Agent",
-      "type": "n8n-nodes-base.executeCommand",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         500,
         0
       ],
       "parameters": {
-        "command": "=cd /Users/Aden.Aftab/ai-software-factory && python3 factory/runner/run_task.py resume {{ $json.number }}"
+        "method": "GET",
+        "url": "=http://host.docker.internal:8765/resume?issue={{ $json.number }}",
+        "options": {
+          "timeout": 1500000
+        }
       }
     }
   ],

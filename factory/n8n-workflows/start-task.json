@@ -185,14 +185,18 @@
     {
       "id": "runagent",
       "name": "Run Unattended Agent",
-      "type": "n8n-nodes-base.executeCommand",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         2250,
         0
       ],
       "parameters": {
-        "command": "=cd /Users/Aden.Aftab/ai-software-factory && python3 factory/runner/run_task.py start {{ $('Pick Oldest Approved').item.json.number }}"
+        "method": "GET",
+        "url": "=http://host.docker.internal:8765/start?issue={{ $('Pick Oldest Approved').item.json.number }}",
+        "options": {
+          "timeout": 1500000
+        }
       }
     }
   ],

@@ -77,15 +77,29 @@ Basic A requires you to read `start-task`'s comment and start Claude Code by
 hand. Basic B replaces that one manual step with an automatic one; nothing
 else about the state machine or the human-approval gate changes.
 
+**A wrinkle Basic A never had to deal with:** this project's n8n runs
+self-hosted inside a Docker container (`docker.n8n.io/n8nio/n8n`), with only
+its own data volume mounted - no access to this repo, and none of
+python3/git/claude on its `PATH`. An Execute Command node inside that
+container literally cannot run anything against the real repository. So
+instead of n8n shelling out directly, **`factory/runner/bridge.py`** is a
+small stdlib-only HTTP server you run on the host machine (outside the
+container); n8n reaches it at `http://host.docker.internal:8765` (Docker
+Desktop's built-in alias for "the host that's running me"), and it shells
+out to `run_task.py` on the host, where python3/git/claude actually exist.
+
 - **`factory/runner/run_task.py`** is the unattended runner. `start-task`'s
-  last node (`Run Unattended Agent`, an Execute Command node) now calls
-  `run_task.py start <issue-number>` itself as soon as it labels an issue
-  `Building`, instead of leaving that to you. It talks to the GitHub REST API
-  the same way the n8n workflows do (no `gh` CLI dependency) - it reads the
-  same fine-grained PAT from a `GITHUB_TOKEN` environment variable, and the
-  unattended Claude Code run it launches gets that same variable passed
-  through so it can open its own pull request via the REST API too. The
-  script checks out a fresh `issue-N` branch and invokes Claude Code with:
+  last node (`Run Unattended Agent`, an HTTP Request node) now calls
+  `GET http://host.docker.internal:8765/start?issue=<number>` as soon as it
+  labels an issue `Building`, instead of leaving that to you; the bridge
+  turns that into `run_task.py start <issue-number>` on the host. The script
+  talks to the GitHub REST API the same way the n8n workflows do (no `gh`
+  CLI dependency) - it reads the same fine-grained PAT from a `GITHUB_TOKEN`
+  environment variable (inherited from whatever shell started `bridge.py`),
+  and the unattended Claude Code run it launches gets that same variable
+  passed through so it can open its own pull request via the REST API too.
+  The script checks out a fresh `issue-N` branch and invokes Claude Code
+  with:
   - `-p` (print mode, non-interactive)
   - `--dangerously-skip-permissions` — the only way to run with nobody there
     to answer a permission prompt
@@ -100,8 +114,8 @@ else about the state machine or the human-approval gate changes.
   anything. The runner reads that, posts the question as an issue comment
   (with a hidden marker so it can find its own question again later), and
   relabels the issue `Waiting for you`.
-- **`resume-task`** (new n8n workflow) polls every `Waiting for you` issue
-  on the same 5-minute schedule and calls `run_task.py resume <issue-number>`
+- **`resume-task`** (new n8n workflow) polls every `Waiting for you` issue on
+  the same 5-minute schedule and calls the bridge's `/resume?issue=<number>`
   for all of them unconditionally. The script itself checks whether a human
   has actually replied (any comment after its own marked question) and is a
   harmless no-op if not — so n8n never has to parse free-form human text out
