@@ -1,0 +1,371 @@
+{
+  "name": "refine-task",
+  "nodes": [
+    {
+      "id": "trig1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "getideas",
+      "name": "Get Ideas Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Ideas&state=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "addrefining",
+      "name": "Add Refining Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Refining\"] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "removeideas",
+      "name": "Remove Ideas Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        750,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Get Ideas Issues').item.json.number }}/labels/Ideas",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapse1",
+      "name": "Collapse After Add Refining",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        875,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Get Ideas Issues').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) {\n    seen.add(num);\n    output.push({ json: { ok: true }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "buildollama",
+      "name": "Build Ollama Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const systemPrompt = `You are the Refining step of a small software factory. Your job is to turn a rough, one-line task idea into a precise specification that a coding agent can implement without guessing. You never approve work, and you never decide final scope - a human always has the final say.\\n\\nRewrite the rough idea into EXACTLY this template, filling in every section:\\n\\n## What to build\\n\\n## Why\\n\\n## Constraints\\n\\n## Dependencies\\n\\n## Acceptance criteria\\n\\n## Out of scope\\n\\nRules:\\n- \\\"Acceptance criteria\\\" must be a checklist of concrete, testable statements, never vague goals.\\n- \\\"Dependencies\\\" must name another task by title if this task cannot start before that one is done. Otherwise write \\\"None\\\".\\n- If the idea is ambiguous, do NOT guess silently. Add a final section \\\"## Questions for you\\\" listing the specific open questions. Keep every other section as complete as you can.\\n- Keep \\\"Out of scope\\\" short: name 1-3 neighbouring things this task should NOT try to do.\\n- If this is a revision (the thread already contains your previous spec and a human comment underneath it), update the existing spec to address that comment instead of starting over.\\n- Output ONLY the filled template (plus \\\"## Questions for you\\\" if needed). No preamble, no code fences around the whole output, no sign-off.`;\nconst issue = $('Get Ideas Issues').item.json;\nconst userMessage = `Rough idea (issue #${issue.number}: \"${issue.title}\"):\\n${issue.body || ''}`;\nreturn { json: { model: 'llama3.2', stream: false, messages: [ { role: 'system', content: systemPrompt }, { role: 'user', content: userMessage } ] } };"
+      }
+    },
+    {
+      "id": "callollama",
+      "name": "Call Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1250,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "extractai",
+      "name": "Extract AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const resp = $input.item.json;\nconst aiText = (resp.message && resp.message.content) || '';\nconst comment = aiText.trim() + '\\n\\n---\\n*Posted by the AI refinement step.*';\nreturn { json: { comment } };"
+      }
+    },
+    {
+      "id": "postcomment",
+      "name": "Post Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1750,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Get Ideas Issues').item.json.number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: $json.comment }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "addready",
+      "name": "Add Ready For Approval Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Get Ideas Issues').item.json.number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: [\"Ready for approval\"] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "collapse2",
+      "name": "Collapse After Add Ready",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2125,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst output = [];\nfor (let i = 0; i < items.length; i++) {\n  const orig = $('Get Ideas Issues').itemMatching(i);\n  const num = orig.json.number;\n  if (!seen.has(num)) {\n    seen.add(num);\n    output.push({ json: { ok: true }, pairedItem: { item: i } });\n  }\n}\nreturn output;"
+      }
+    },
+    {
+      "id": "removerefining",
+      "name": "Remove Refining Label",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2250,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $('Get Ideas Issues').item.json.number }}/labels/Refining",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gAIixA86F8Q7wjH3",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Ideas Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ideas Issues": {
+      "main": [
+        [
+          {
+            "node": "Add Refining Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Refining Label": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Refining",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Refining": {
+      "main": [
+        [
+          {
+            "node": "Remove Ideas Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Ideas Label": {
+      "main": [
+        [
+          {
+            "node": "Build Ollama Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Ollama Request": {
+      "main": [
+        [
+          {
+            "node": "Call Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Ollama": {
+      "main": [
+        [
+          {
+            "node": "Extract AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract AI Output": {
+      "main": [
+        [
+          {
+            "node": "Post Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Comment": {
+      "main": [
+        [
+          {
+            "node": "Add Ready For Approval Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Ready For Approval Label": {
+      "main": [
+        [
+          {
+            "node": "Collapse After Add Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse After Add Ready": {
+      "main": [
+        [
+          {
+            "node": "Remove Refining Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
