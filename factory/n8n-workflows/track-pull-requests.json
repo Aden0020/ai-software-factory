@@ -152,7 +152,7 @@
         150
       ],
       "parameters": {
-        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Your QA&state=open",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues?labels=Your QA&state=all",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
