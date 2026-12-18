@@ -36,6 +36,22 @@
     grid-template-rows: repeat(8, 64px);
     border: 4px solid #444;
   }
+  #draw-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 160px;
+  }
+  #offer-draw, #accept-draw, #decline-draw {
+    font-size: 1em;
+    padding: 6px 16px;
+    cursor: pointer;
+  }
+  #draw-offer-text {
+    margin: 0 0 8px;
+    font-size: 0.95em;
+    color: #bbb;
+  }
   #captured {
     min-width: 160px;
   }
@@ -92,6 +108,12 @@
   <div id="turn"></div>
   <div id="game-area">
     <div id="board"></div>
+    <div id="draw-panel">
+      <button id="offer-draw">Offer draw</button>
+      <p id="draw-offer-text" hidden>A draw has been offered.</p>
+      <button id="accept-draw" hidden>Accept draw</button>
+      <button id="decline-draw" hidden>Decline</button>
+    </div>
     <div id="captured">
       <div class="captured-group">
         <h3>White captured (<span id="white-captured-count">0</span>)</h3>
@@ -125,7 +147,13 @@
     let board = initialBoard();
     let turn = 'w'; // 'w' = white to move, 'b' = black to move
     let selected = null; // { row, col } of the currently selected square
-    let status = 'ongoing'; // 'ongoing' | 'check' | 'checkmate' | 'stalemate'
+    let status = 'ongoing'; // 'ongoing' | 'check' | 'checkmate' | 'stalemate' | 'draw'
+    // true while one player has offered a draw and the other has not yet
+    // accepted or declined it. Since both players share one screen and
+    // there's no login to tell them apart, the "other player" confirming is
+    // modeled as this separate pending step rather than a single click -
+    // moves are blocked while it's pending so the offer gets a real answer.
+    let drawOffered = false;
     // captured.w = pieces captured BY white, captured.b = pieces captured BY black
     let captured = { w: [], b: [] };
 
@@ -136,6 +164,14 @@
     const capturedByBlackEl = document.getElementById('captured-by-black');
     const whiteCapturedCountEl = document.getElementById('white-captured-count');
     const blackCapturedCountEl = document.getElementById('black-captured-count');
+    const offerDrawEl = document.getElementById('offer-draw');
+    const drawOfferTextEl = document.getElementById('draw-offer-text');
+    const acceptDrawEl = document.getElementById('accept-draw');
+    const declineDrawEl = document.getElementById('decline-draw');
+
+    function isGameOver(s) {
+      return s === 'checkmate' || s === 'stalemate' || s === 'draw';
+    }
 
     // No castling and no en passant - both explicitly out of scope for this task.
     function pathClear(b, fromRow, fromCol, toRow, toCol) {
@@ -306,6 +342,8 @@
         turnEl.textContent = `Checkmate - ${winner} wins`;
       } else if (status === 'stalemate') {
         turnEl.textContent = 'Stalemate - draw';
+      } else if (status === 'draw') {
+        turnEl.textContent = 'Draw by agreement';
       } else if (status === 'check') {
         turnEl.textContent = `${side}'s turn - Check!`;
       } else {
@@ -313,6 +351,14 @@
       }
 
       renderCaptured();
+      renderDrawControls();
+    }
+
+    function renderDrawControls() {
+      offerDrawEl.hidden = isGameOver(status) || drawOffered;
+      drawOfferTextEl.hidden = !drawOffered;
+      acceptDrawEl.hidden = !drawOffered;
+      declineDrawEl.hidden = !drawOffered;
     }
 
     function renderCapturedList(el, pieces) {
@@ -333,7 +379,7 @@
     }
 
     function onSquareClick(row, col) {
-      if (status === 'checkmate' || status === 'stalemate') return;
+      if (isGameOver(status) || drawOffered) return;
 
       const piece = board[row][col];
 
@@ -384,11 +430,30 @@
       turn = 'w';
       selected = null;
       status = 'ongoing';
+      drawOffered = false;
       captured = { w: [], b: [] };
       render();
     }
 
     newGameEl.addEventListener('click', newGame);
+
+    offerDrawEl.addEventListener('click', () => {
+      if (isGameOver(status) || drawOffered) return;
+      drawOffered = true;
+      render();
+    });
+
+    acceptDrawEl.addEventListener('click', () => {
+      if (!drawOffered) return;
+      drawOffered = false;
+      status = 'draw';
+      render();
+    });
+
+    declineDrawEl.addEventListener('click', () => {
+      drawOffered = false;
+      render();
+    });
 
     render();
   </script>
