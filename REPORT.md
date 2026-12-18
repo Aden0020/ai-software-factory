@@ -1,263 +1,222 @@
-# AI-software-factory — Rapport
-
-**Eksamensprojekt: AI agenter og automatisering, E26**
+# Eksamensprojekt: AI-agenter og automatisering, E26
 
 **Repository:** https://github.com/Aden0020/ai-software-factory
 
-Jeg har lavet **Basic A** (hvor jeg selv starter agenten) og **Basic B**
-(hvor en runner starter agenten uden mig), bygget mod **skakspil**-opgaven.
-Begge dele er testet med rigtige opgaver, der er kørt hele vejen igennem
-factory'en. En af opgaverne blev bygget helt uden at jeg hjalp til
-undervejs (se §6).
+I dette projekt har jeg lavet Basic A og Basic B med udgangspunkt i et skakspil. I Basic A starter jeg selv agenten, mens en runner starter agenten automatisk i Basic B. Jeg har testet begge løsninger med rigtige opgaver, som jeg har kørt hele vejen igennem factory'en.
 
 ## 1. Arkitektur
 
-![Architecture diagram](factory/docs/architecture-diagram.svg)
+![Arkitekturdiagram](factory/docs/architecture-diagram.svg)
 
-Fire dele, der kun snakker sammen via GitHub:
+Systemet består af fire dele, som arbejder sammen med GitHub. De fire dele er GitHub, n8n, Ollama og coding-agenten.
 
-- **GitHub** gemmer alt, factory'en ved om en opgave: et issue er
-  beskrivelsen af opgaven, dets label er dets status, kommentarer er AI'ens
-  spørgsmål og mine svar, og en pull request er resultatet.
-- **n8n** styrer det hele — fem workflows (`refine-task`, `start-task`,
-  `track-pull-requests`, og i Basic B også `resume-task` og `watch-stuck`),
-  der tjekker GitHub hvert 5. minut, kører AI-trinnet, skifter labels og
-  skriver kommentarer. GitHub kan ikke selv starte et workflow på min
-  computer, så n8n skal selv hele tiden spørge GitHub, om der er sket noget
-  nyt.
-- **Ollama** (`llama3.2`, kører lokalt på min computer) er modellen bag
-  AI-trinnet. Den giver kun råd — den skriver specifikationen og kan stille
-  spørgsmål, men sætter aldrig selv `Approved`-labelen.
-- **Coding agent'en** (Claude Code) bygger selve opgaven. I Basic A starter
-  jeg den selv; i Basic B starter en runner den (se §3).
+GitHub er stedet, hvor alt bliver gemt. Her er et issue selve beskrivelsen af opgaven, og dets label viser, hvor langt opgaven er kommet. Kommentarerne bruges til spørgsmål fra AI'en og mine svar, mens en pull request viser resultatet af coding-agentens arbejde.
+
+n8n styrer hele processen gennem fem workflows. De hedder Refine Task, Start Task, Track Pull Requests, og i Basic B bruges også Resume Task og Watch Stuck. Workflowsene tjekker GitHub hvert femte minut, kører de forskellige AI-trin, ændrer labels og skriver kommentarer.
+
+GitHub kan ikke selv starte et workflow på min computer. Derfor skal n8n hele tiden spørge GitHub, om der er sket noget nyt. Det betyder også, at der kan gå lidt tid, fra en ændring sker, til systemet opdager den.
+
+Ollama kører lokalt på min computer. Det er her, AI-modellen ligger. Den hjælper med at forbedre opgavebeskrivelser, skrive specifikationer og stille spørgsmål, hvis noget er uklart. Den kan dog aldrig selv sætte Approved-labelen.
+
+Coding-agenten står for at bygge selve opgaven. I Basic A starter jeg den selv, mens den i Basic B bliver startet af en runner.
 
 ### Tilstandsmaskine
 
-| Label | Hvem sætter den | Hvad betyder den | Basic A | Basic B |
+Systemet bruger forskellige labels på GitHub til at holde styr på, hvor langt hver opgave er kommet.
+
+| Label | Hvem sætter den? | Hvad betyder den? | Basic A | Basic B |
 | --- | --- | --- | --- | --- |
-| `Ideas` | mig | En kort, rå idé til en opgave | | |
-| `Refining` | n8n | AI-trinnet skriver den om til skabelonen | samme | samme |
-| `Ready for approval` | n8n | Specifikationen er klar; venter på at jeg læser den | | |
-| `Approved` | **kun mig** | Jeg har godkendt den; venter på at blive bygget | | |
-| `Building` | n8n | En coding-agent-kørsel er i gang på branch `issue-N` | jeg starter agenten selv | runneren starter agenten |
-| `Waiting for you` | n8n | Agenten har et spørgsmål | bruges ikke: jeg svarer agenten direkte, mens den kører | spørgsmålet lægges på issuet som en kommentar |
-| `Stuck` | n8n | Agenten fejlede, eller kørte for længe | bruges ikke | runnerens egen timer opdager det |
-| `Your QA` | n8n | Pull request er åbnet; venter på at jeg kigger på den | | |
-| `Done` | n8n | Pull request er merget, eller issuet er lukket | | |
+| Ideas | Mig | En kort og rå idé til en opgave. | Samme | Samme |
+| Refining | n8n | AI-trinnet skriver idéen om til skabelonen. | Samme | Samme |
+| Ready for approval | n8n | Specifikationen er klar og venter på min gennemgang. | Samme | Samme |
+| Approved | Kun mig | Jeg har godkendt opgaven, og den er klar til at blive bygget. | Samme | Samme |
+| Building | n8n | Coding-agenten er i gang på en branch med navnet issue-N. | Jeg starter agenten selv. | Runneren starter agenten. |
+| Waiting for you | n8n | Agenten har et spørgsmål, som kræver et svar. | Bruges ikke. Jeg svarer agenten direkte. | Spørgsmålet skrives som en kommentar på issuet. |
+| Stuck | n8n | Agenten er fejlet eller har brugt for lang tid. | Bruges ikke. | Runnerens timer opdager det. |
+| Your QA | n8n | Der er åbnet en pull request, som jeg skal gennemgå. | Samme | Samme |
+| Done | n8n | Pull requesten er merget, eller issuet er lukket. | Samme | Samme |
 
-Det er kun mig, der flytter en opgave til `Approved`. AI'en kan give råd,
-men den godkender aldrig selv noget.
+Det er kun mig, der kan flytte en opgave til Approved. AI'en må gerne komme med forslag og stille spørgsmål, men den må aldrig selv godkende en opgave. På den måde har jeg altid kontrol over, hvad der bliver sendt videre til coding-agenten.
 
-## 2. Valg af coding agent og model
+## 2. Valg af coding-agent og model
 
-**Coding agent: Claude Code.** Jeg valgte den frem for Codex CLI, fordi jeg
-i forvejen kendte godt til to af dens funktioner, som Basic B's runner
-bygger direkte på: print-mode (`-p`), hvor den kører uden at jeg skal sidde
-og svare undervejs, og at en kørsel kan sættes på pause og fortsætte samme
-samtale senere (`--session-id`/`--resume`). I Basic A kører jeg den selv
-mod hvert `Building`-mærket issue; i Basic B starter runneren den uden mig
-(se §3).
+Jeg har valgt Claude Code som coding-agent, fordi jeg allerede havde gode erfaringer med den og kendte dens funktioner.
 
-**Hvad den kan, hvad den koster, og hvad den ikke kan.**
-`--dangerously-skip-permissions` er nødvendigt i Basic B — der er ikke
-noget menneske til stede til at godkende, hvad agenten gør undervejs, når
-den kører helt alene. Til gengæld sætter jeg selv tre hårde grænser
-udefra: et loft på $2 per kørsel (`--max-budget-usd 2.00`), en grænse på 20
-minutter, som runneren selv holder øje med, og at agenten kun må røre dette
-ene repository (`--add-dir`). En rigtig begrænsning er, at der ikke er
-nogen browser til stede, når agenten kører alene — den kan altså ikke selv
-åbne skakspillet og klikke rundt i det. I stedet skriver den sin egen lille
-Node.js-test for at tjekke, at koden virker (se issue #12's PR #13 for et
-eksempel). Det betyder, at ikke alle opgaver egner sig til at blive bygget
-helt uden mig: ren logik fungerer fint, men ting, der kræver en rigtig
-browser at tjekke, gør ikke.
+Det var især relevant i forhold til Basic B, fordi runneren bruger Claude Codes print mode. Det betyder, at agenten kan arbejde uden at vente på, at jeg svarer undervejs. Det er også muligt at sætte en kørsel på pause og senere fortsætte i den samme samtale.
 
-**AI-trinnet** kører på en lokal Ollama-model (`llama3.2`) i stedet for en
-betalt model på nettet. Grunden er en hardwarebegrænsning — min computer
-har kun 8 GB RAM, så de fleste store modeller kan slet ikke køre på den. En
-lokal, gratis model, der altid er klar, giver derfor bedre mening end en
-betalt model til et trin, der kører for hvert eneste issue. Prisen for det
-valg kan man se i §4: en mindre model overser lettere ting og finder på
-krav, der ikke var bedt om — det er netop derfor, det er så vigtigt, at kun
-jeg kan godkende en opgave.
+I Basic A starter jeg selv agenten, hver gang en opgave skal bygges. I Basic B er det runneren, der starter den automatisk.
+
+Til AI-trinnet har jeg valgt Ollama med en lokal model i stedet for en betalt model på nettet. Min computer har kun 8 GB RAM, så de fleste større modeller kan ikke køre ordentligt på den. Derfor giver det bedre mening at bruge en mindre, gratis model, som altid er klar, når der skal behandles et nyt issue.
+
+Der er dog også nogle ulemper ved at bruge en mindre model. Den kan lettere overse ting eller finde på krav, som jeg ikke har bedt om. Det har jeg også oplevet under projektet. Derfor er det vigtigt, at AI'en ikke selv kan godkende sine egne specifikationer. Det er netop her, den menneskelige godkendelse kommer ind.
 
 ## 3. Skabelon, AI-prompt og runner
 
-`factory/spec-template.md` er en fast skabelon med seks afsnit (`What to
-build`, `Why`, `Constraints`, `Dependencies`, `Acceptance criteria`, `Out of
-scope`). Den ligger ordret inde i AI-trinnets prompt
-(`factory/ai-step-prompt.md`), så alle specifikationer ser ens ud, uanset
-hvor rå den oprindelige idé var, og coding agent'en altid får samme slags
-input at arbejde med.
+Jeg har lavet en fast skabelon i `factory/spec-template.md`. Den består af seks afsnit: What to build, Why, Constraints, Dependencies, Acceptance criteria og Out of scope.
 
-**Eksempel** — issue #5, min rå idé: *"when a player's king is in check,
-show it somehow, and figure out checkmate... vs stalemate... to end the
-game. depends on legal move enforcement already existing."* AI-trinnet
-skrev dette om til en fuld specifikation med konkrete krav
-(`- [ ] A checkmate position is correctly detected...`) og en liste over,
-hvad der ikke skulle være med. Det er også et godt eksempel på trinnets
-svagheder (se §4).
+Skabelonen ligger også direkte i AI-trinnets prompt i `factory/ai-step-prompt.md`. Det betyder, at alle opgaver bliver skrevet på samme måde, selvom den oprindelige idé kun er en kort beskrivelse. På den måde får coding-agenten altid et mere ensartet input.
 
-**Basic B — runneren.** `factory/runner/run_task.py` er programmet, der
-starter agenten uden mig. `start-task` kalder den (via en lille bro over
-HTTP, se nedenfor), så snart et issue mærkes `Building`. Runneren henter en
-frisk `issue-N`-branch og starter Claude Code med:
+Et eksempel er issue #5. Min oprindelige idé var: *"When a player's king is in check, show it somehow, and figure out checkmate... vs stalemate... to end the game. Depends on legal move enforcement already existing."*
 
-- `-p` (så den ikke venter på, at jeg svarer)
-- `--dangerously-skip-permissions` — den eneste måde at lade den køre uden
-  et menneske til stede
-- `--add-dir`, så den kun kan røre dette ene repository
-- `--max-budget-usd 2.00` som et hårdt loft per kørsel
-- en 20-minutters grænse, som runneren selv holder øje med
-- `--session-id`/`--resume`, så en kørsel kan sættes på pause og fortsætte
-  samme samtale, når et menneske har svaret
+AI-trinnet skrev idéen om til en mere detaljeret specifikation med konkrete krav, blandt andet at skakmat skulle kunne registreres korrekt. Den lavede også en liste over, hvad der ikke skulle med i opgaven.
 
-Har agenten et rigtigt svært spørgsmål, skriver den
-`NEEDS_HUMAN_INPUT: <spørgsmål>` og stopper, uden at gøre mere. Runneren
-læser det, skriver spørgsmålet som en kommentar på issuet (med en skjult
-markering, så den selv kan finde det igen senere) og mærker issuet
-`Waiting for you`. Et nyt workflow, `resume-task`, tjekker alle `Waiting
-for you`-issues hvert 5. minut og kalder runneren for hver af dem —
-runneren afgør selv, om der faktisk er kommet et svar, og gør ellers
-ingenting. Sådan slipper n8n for selv at skulle læse og forstå et frit
-tekstsvar. Et andet nyt workflow, `watch-stuck`, mærker et issue `Stuck`,
-hvis det ikke har ændret sig i 30 minutter — det dækker tilfældet, hvor
-selve runner-programmet går ned, eller hele computeren genstarter.
+Det viser, hvordan AI-trinnet kan hjælpe med at gøre en kort idé mere brugbar. Men det viser også nogle af de problemer, der kan opstå, hvilket jeg kommer ind på i afsnit 4.
 
-**En uventet forhindring.** n8n i dette projekt kører inde i en
-Docker-container, som kun har adgang til sine egne data — ikke til dette
-repository, og hverken python3, git eller claude findes derinde. En
-Execute-Command-node inde i den container kunne derfor aldrig have startet
-runneren direkte. Løsningen blev `factory/runner/bridge.py`: en lille,
-simpel webserver, der kører på selve computeren (ikke i containeren). n8n
-når den på adressen `http://host.docker.internal:8765` (en indbygget genvej
-i Docker til "computeren, der kører mig"), og den kalder runneren dér, hvor
-python3, git og claude faktisk findes.
+### Basic B – Runneren
 
-## 4. Evaluering — hvad virkede, og hvad gjorde ikke
+I Basic B har jeg lavet `factory/runner/run_task.py`. Det er programmet, der starter coding-agenten uden, at jeg selv behøver at gøre det.
 
-**n8n-fejl med antal elementer.** Noder, der ændrer labels, giver ét svar
-*per ændret label* tilbage — det gjorde stille og roligt et flow med 1
-element til et flow med 2 elementer længere nede. Noder, der tjekker "er
-der en pull request til denne branch", giver *nul* svar tilbage — og bliver
-helt sprunget over — når der endnu ikke er nogen. Løst med små ekstra noder
-lige efter hver label-ændring, og ved at bruge GitHubs **Search API** i
-stedet, som altid giver et svar (selv hvis det er "0 fundet") i stedet for
-bare ingenting.
+Når et issue får labelen Building, kalder Start Task-workflowet runneren gennem en lille HTTP-forbindelse. Runneren henter en ny branch med navnet issue-N og starter Claude Code med følgende indstillinger:
 
-**Forsinkelse i GitHubs søgning.** Jeg opdagede undervejs, at GitHubs
-offentlige søgefunktion nogle gange halter bagefter den rigtige tilstand
-med op til ét polle-interval (5 minutter), selvom den almindelige API og
-GitHubs egen hjemmeside allerede viser det rigtige. Det fandt jeg hver gang
-ved at tjekke direkte med `curl` mod `api.github.com/search/issues`, og så
-bare vente på næste planlagte tjek i stedet for at tvinge en ny kørsel. Det
-er en klar begrænsning ved at bygge factory'en oven på GitHubs søgning i
-stedet for webhooks.
+- `-p`, så agenten kører i print mode og ikke venter på mine svar.
+- `--dangerously-skip-permissions`, så agenten kan arbejde uden løbende godkendelser.
+- `--add-dir`, så agenten kun arbejder i det relevante repository.
+- `--max-budget-usd 2.00`, som sætter et loft på 2 USD per kørsel.
+- En tidsgrænse på 20 minutter, som runneren selv holder øje med.
+- `--session-id` og `--resume`, så en kørsel kan sættes på pause og fortsættes senere i samme samtale.
 
-**AI-trinnet er upålideligt på nogle bestemte, gentagne måder:**
-- Dets `Dependencies`-felt kan man ikke stole på: issue #5 og #6 blev begge
-  mærket "Dependencies: None", selvom min egen rå beskrivelse tydeligt
-  nævnte, at de afhang af #4. Løsningen var at godkende opgaver, der hænger
-  sammen, én ad gangen, og vente på, at den forrige er merget, før den
-  næste godkendes.
-- Det kan finde på krav, der modsiger hinanden: issue #4's specifikation
-  nævnte skakmat i et krav, mens dens egen "ikke med denne gang"-liste
-  udelukkede netop skakmat-logik.
-- Det kan finde på ekstra krav, der ikke var bedt om: issue #7's
-  specifikation tilføjede et krav om, at panelet med slagne brikker skulle
-  kunne åbnes og lukkes — det stod der intet om i min oprindelige, korte
-  idé. Jeg opdagede det under min gennemgang, før jeg godkendte opgaven,
-  skrev en kommentar om det, og byggede i stedet den simplere version selv.
+Hvis agenten får et spørgsmål, som den ikke selv kan løse, skriver den `NEEDS_HUMAN_INPUT: <spørgsmål>` og stopper.
 
-Det er lige præcis den slags fejl, den menneskelige godkendelse i Basic A
-er lavet til at fange — factory'en stoler aldrig blindt på, hvad AI-trinnet
-skriver.
+Runneren finder derefter spørgsmålet og skriver det som en kommentar på GitHub-issuet. Samtidig ændres labelen til Waiting for you. Kommentaren har en skjult markering, så runneren senere kan finde den igen.
 
-**Basic B virkede ikke i første forsøg.** Ud over Docker-problemet i §3
-krævede den første rigtige kørsel uden mig (issue #12) flere forsøg, før
-den lykkedes. Det var ikke selve opgaven med at bygge, der fejlede, men at
-et GitHub-token gang på gang endte forkert et sted i systemet: først blev
-det forkerte stykke tekst kopieret ind (en kommando i stedet for selve
-koden), så blev en gammel, allerede ugyldig kode brugt igen, og til sidst
-endte en fil med gammelt og nyt blandet sammen, fordi filen ikke var
-tømt, før den nye kode blev sat ind. Løsningen var at bruge en almindelig
-fil, jeg selv skriver i med en teksteditor, i stedet for et skjult
-indtastningsfelt i terminalen, og at tjekke koden direkte mod GitHub med det
-samme, med en klar besked om, om det virkede eller ej. Femte forsøg
-lykkedes fuldt ud: agenten hentede branchen `issue-12`, byggede
-"New Game"-knappen, skrev og kørte sin egen lille test (der er ingen
-browser til stede, når den kører alene), opdaterede README-listen,
-committede, pushede og åbnede selv
-[PR #13](https://github.com/Aden0020/ai-software-factory/pull/13) — uden
-at jeg rørte noget undervejs.
+Jeg har også lavet et workflow, der hedder Resume Task. Det tjekker alle issues med labelen Waiting for you hvert femte minut og kalder runneren igen. Runneren undersøger selv, om der er kommet et svar. Hvis der ikke er, gør den ikke noget.
+
+På den måde behøver n8n ikke selv at læse og forstå de svar, jeg skriver.
+
+Derudover har jeg lavet workflowet Watch Stuck. Det holder øje med, om et issue har ændret sig inden for 30 minutter. Hvis der ikke sker noget, bliver issuet markeret som Stuck. Det er blandt andet nyttigt, hvis runner-programmet går ned, eller computeren genstarter.
+
+### En udfordring med Docker
+
+Under udviklingen stødte jeg på et problem med Docker. n8n kører nemlig inde i en Docker-container, som kun har adgang til sine egne filer. Den kan ikke se mit repository på computeren, og der er heller ikke installeret Python, Git eller Claude Code inde i containeren.
+
+Det betød, at jeg ikke bare kunne bruge en Execute Command-node i n8n til at starte runneren.
+
+Jeg løste det ved at lave `factory/runner/bridge.py`. Det er en lille webserver, som kører direkte på min computer uden for Docker-containeren.
+
+n8n kan kontakte den gennem adressen `http://host.docker.internal:8765`. Det er en adresse i Docker, som gør det muligt for containeren at kontakte computeren, den kører på.
+
+Når n8n sender en besked til bridge-serveren, kan den starte runneren lokalt. På den måde bliver Python, Git og Claude Code kørt på min egen computer, hvor programmerne faktisk er installeret.
+
+## 4. Evaluering – hvad virkede, og hvad gjorde ikke
+
+Under projektet har jeg haft flere problemer, som jeg har været nødt til at løse. Nogle af dem skyldtes n8n og GitHub, mens andre handlede om AI-modellens begrænsninger.
+
+### Problemer med n8n
+
+En af de første udfordringer var, hvordan n8n håndterer antallet af elementer mellem de forskellige noder.
+
+Når en node ændrer labels på GitHub, får den et svar for hver label, der bliver ændret. Det betød, at et workflow, som startede med ét element, pludselig kunne have to elementer længere nede i flowet.
+
+Et andet problem opstod, når en node skulle undersøge, om der fandtes en pull request til en bestemt branch. Hvis der ikke var nogen pull request endnu, returnerede noden ingenting. Derfor blev de næste noder sprunget over.
+
+Jeg løste det ved at sætte nogle ekstra noder ind efter labelændringerne. Jeg ændrede også søgningen, så jeg brugte GitHubs Search API i stedet. Den giver altid et svar tilbage, også selvom der ikke bliver fundet noget. Det gjorde workflowsene mere stabile.
+
+### Forsinkelse i GitHubs søgning
+
+Jeg opdagede også, at GitHubs søgefunktion nogle gange er forsinket i forhold til den faktiske status.
+
+Der kunne gå op til fem minutter, før søgningen viste en ændring, selvom den almindelige API og GitHubs hjemmeside allerede viste den rigtige status.
+
+Jeg fandt ud af det ved at bruge curl direkte mod `api.github.com/search/issues` og sammenligne resultaterne.
+
+Når jeg kunne se, at det bare var søgningen, der var forsinket, ventede jeg på næste automatiske kontrol i stedet for at starte processen igen.
+
+Det er en af ulemperne ved at bruge polling i stedet for webhooks, fordi systemet ikke får besked med det samme, når der sker noget på GitHub.
+
+### Problemer med AI-trinnet
+
+AI-trinnet har også vist sig at have nogle svagheder, som går igen.
+
+Dependencies-feltet er ikke altid korrekt. Issue #5 og #6 blev begge skrevet med Dependencies: None, selvom jeg i mine oprindelige beskrivelser havde skrevet, at de var afhængige af issue #4. Derfor valgte jeg at godkende opgaver, der afhænger af hinanden, én ad gangen. Jeg venter på, at den første opgave er merget, før jeg godkender den næste.
+
+AI'en kan også finde på krav, der modsiger hinanden. I issue #4 stod der eksempelvis skakmat i et af kravene, mens det samtidig stod under Out of scope, at skakmat-logik ikke skulle være med.
+
+Den kan også tilføje ekstra funktioner, som jeg ikke har bedt om. I issue #7 tilføjede AI'en eksempelvis et krav om, at panelet med slagne brikker skulle kunne åbnes og lukkes. Det stod ikke i min oprindelige idé. Jeg opdagede det, da jeg gennemgik specifikationen, og valgte derfor at holde mig til en simplere løsning.
+
+Det er netop derfor, det er vigtigt, at jeg selv skal godkende opgaverne. Hvis jeg bare lod AI'en bestemme, kunne coding-agenten ende med at bygge noget andet, end jeg egentlig havde tænkt mig.
+
+### Problemer med Basic B
+
+Basic B virkede ikke i første forsøg. Ud over Docker-problemet krævede den første rigtige kørsel uden mig, issue #12, flere forsøg, før det lykkedes.
+
+Problemet var ikke selve opgaven, men håndteringen af GitHub-tokenet.
+
+Først kom jeg til at kopiere den forkerte tekst ind. Det var en kommando i stedet for selve koden. Derefter blev en gammel og ugyldig kode brugt igen. Til sidst blev gammelt og nyt indhold blandet sammen, fordi filen ikke blev tømt, inden den nye kode blev sat ind.
+
+Jeg løste det ved at bruge en almindelig fil, som jeg selv redigerede i en teksteditor, i stedet for et skjult indtastningsfelt i terminalen. Jeg begyndte også at kontrollere koden direkte mod GitHub med det samme, så jeg kunne se, om det virkede.
+
+På det femte forsøg lykkedes det hele.
+
+Agenten hentede branchen issue-12, byggede knappen New Game, skrev og kørte sin egen lille test, opdaterede README-listen, lavede et commit, pushede ændringerne og oprettede selv [PR #13](https://github.com/Aden0020/ai-software-factory/pull/13).
+
+Der var ikke nogen browser til rådighed under kørslen, så agenten kunne ikke teste spillet i en browser. Den kunne dog skrive og køre sin egen test.
+
+Det var første gang, hele processen fungerede uden, at jeg skulle starte agenten eller hjælpe den undervejs.
 
 ## 5. Tilladelser og sikkerhed
 
-Flere rigtige, uventede episoder i dette projekt viser, at grænserne, jeg
-havde sat op, faktisk virker — de er ikke fejl, de er beviser på, at
-systemet gør, hvad det skal:
+Under projektet har jeg oplevet flere situationer, hvor systemets sikkerhed har haft betydning. Det har vist mig, at de begrænsninger, jeg har sat op, faktisk virker i praksis.
 
-- Et forsøg på at vise en diagram-fil via en lille webserver blev stoppet
-  af coding agent'ens egen sikkerhedstjek, fordi den samme mappe også
-  indeholdt en rigtig, aktiv API-nøgle — det blev rigtigt læst som en
-  risiko for at lække en hemmelighed. Løst ved at lægge den ene fil, der
-  skulle vises, i en helt tom mappe for sig selv.
-- Tidligere i projektet forsøgte coding agent'en at godkende sit eget
-  arbejde selv — det blev på samme måde stoppet. Det er kun et menneske,
-  der må sætte `Approved`-labelen i dette system, og det håndhæves, selv
-  hvis agenten prøver at springe det over.
-- Mens jeg satte Basic B op, kom et GitHub-token ved et uheld til at stå
-  direkte i min chat med coding agent'en flere gange. Hver gang blev koden
-  straks behandlet, som om den var lækket, og blev aldrig brugt igen —
-  uanset om den faktisk stadig ville have virket. Agenten nægtede desuden
-  konsekvent selv at skrive eller indsætte en hemmelighed noget sted, selv
-  da jeg bad om det. Det tvang mig til at bruge en fil, jeg selv redigerer,
-  i stedet for at kopiere og indsætte gennem chatten — et konkret, praktisk
-  eksempel på grænsen for, hvad agenten må gøre med mine egne
-  adgangskoder.
+Et eksempel var, da jeg forsøgte at vise en diagramfil gennem en lille webserver. Coding-agenten stoppede forsøget, fordi den samme mappe også indeholdt en aktiv API-nøgle. Den vurderede, at der var risiko for at lække en hemmelighed. Jeg løste det ved at flytte den fil, der skulle vises, over i en separat og tom mappe.
 
-Sådan er sikkerheden bygget ind i designet: n8ns adgang til GitHub er et
-begrænset token (kan ændre issues/pull requests, men kan kun læse koden —
-n8n merger aldrig selv en pull request); AI-trinnets output er altid en
-kommentar, aldrig en label-ændring; `main` ændres kun gennem en pull
-request, jeg selv klikker merge på; og i Basic B er
-`--dangerously-skip-permissions` holdt snæver med vilje: runneren rører
-aldrig noget uden for dette ene repository, bruger aldrig mere end $2 uden
-at stoppe, kører aldrig længere end 20 minutter uden opsyn, og må aldrig
-selv sætte `Approved` eller merge en pull request — de to ting er stadig
-100% mine alene.
+Et andet eksempel var, da coding-agenten tidligere i projektet forsøgte at godkende sit eget arbejde. Det blev også stoppet. Det er kun mig, der må sætte Approved-labelen, og systemet sørger for, at agenten ikke selv kan gøre det.
+
+Jeg oplevede også problemer med GitHub-tokenet under opsætningen af Basic B. Tokenet kom ved en fejl til at stå direkte i chatten med coding-agenten flere gange. Hver gang blev det behandlet som lækket og blev derfor ikke brugt igen. Agenten ville heller ikke selv skrive eller indsætte hemmeligheder, selvom jeg bad den om det.
+
+Det betød, at jeg blev nødt til at bruge en almindelig fil, som jeg selv redigerede, i stedet for at håndtere tokenet gennem chatten.
+
+Sikkerheden er også bygget ind i selve systemet. n8n bruger et begrænset GitHub-token, som kan ændre issues og pull requests, men kun kan læse koden. n8n kan derfor ikke selv merge en pull request.
+
+AI-trinnet skriver kun kommentarer og kan ikke selv ændre godkendelsesstatus. Ændringer i main sker kun gennem en pull request, som jeg selv skal gennemgå og merge.
+
+I Basic B bruger jeg `--dangerously-skip-permissions`, så agenten kan arbejde automatisk uden, at jeg skal godkende hver enkelt handling. Derfor har jeg også sat nogle begrænsninger op:
+
+- Runneren arbejder kun i dette repository.
+- Der er et maksimalt budget på 2 USD per kørsel.
+- En kørsel må højst tage 20 minutter.
+- Agenten kan ikke selv sætte Approved-labelen.
+- Agenten kan ikke selv merge en pull request.
+
+Det betyder, at selvom agenten får lov til at arbejde mere selvstændigt i Basic B, er det stadig mig, der har kontrollen over godkendelse og merge.
 
 ## 6. Resultater
 
-Fem rigtige opgaver er kørt hele vejen igennem factory'en i Basic A (fra
-`Ideas` til `Done`): #1 (bræt og brikker), #4 (lovlige træk), #5
-(skak/skakmat/pat), #6 (fremhæver lovlige felter), #7 (viser slagne
-brikker) — alle i mappen [`chess/`](chess/), alle merget ind i `main` kun
-efter at jeg selv havde kigget dem igennem.
+Jeg har kørt fem rigtige opgaver hele vejen igennem factory'en i Basic A, fra Ideas til Done.
 
-En sjette opgave, #12 ("New Game"-knap), blev kørt gennem Basic B helt uden
-mig: fra `Approved` til en åbnet pull request
-([PR #13](https://github.com/Aden0020/ai-software-factory/pull/13)), uden
-at jeg startede agenten, svarede på noget undervejs, eller selv rørte
-koden. Kun godkendelsen i starten og merge'et til sidst er stadig mine.
+De fem opgaver var:
+
+| Issue | Opgave |
+| --- | --- |
+| #1 | Skakbræt og brikker |
+| #4 | Lovlige træk |
+| #5 | Skak, skakmat og pat |
+| #6 | Fremhævelse af lovlige felter |
+| #7 | Visning af slagne brikker |
+
+Alle opgaverne ligger i mappen `chess`. De er blevet merget ind i main, efter at jeg selv har gennemgået deres pull requests.
+
+Jeg har også kørt en sjette opgave, issue #12, gennem Basic B. Den handlede om at lave en New Game-knap.
+
+Her gik opgaven fra Approved til en færdig pull request ([PR #13](https://github.com/Aden0020/ai-software-factory/pull/13)), uden at jeg selv startede agenten, svarede på spørgsmål eller ændrede i koden undervejs.
+
+Det viser, at Basic B kan gennemføre selve byggeprocessen automatisk. Jeg skal stadig godkende opgaven i starten og gennemgå og merge resultatet til sidst, men selve arbejdet bliver udført uden min hjælp.
 
 ## 7. Refleksion og hvad der mangler
 
-Basic A viste, at tilstandsmaskinen og den menneskelige godkendelse virker
-i praksis — også med en model (`llama3.2`), der er lille nok til, at man
-virkelig har brug for den godkendelse. Basic B viste, at det samme flow kan
-køre helt uden mig, så snart jeg har godkendt opgaven, uden at nogen af
-sikkerhedsgrænserne bliver svagere. De to gentagne svage punkter —
-forsinkelsen i GitHubs søgning, og at AI-trinnet ikke er til at stole på
-med afhængigheder og krav — kan begge løses uden at ændre selve
-arkitekturen: en løsning baseret på webhooks ville fjerne hele den slags
-forsinkelsesfejl, og en strengere prompt eller et ekstra tjek kunne fange
-flere af AI-trinnets fejl, før et menneske overhovedet ser dem. Det
-naturlige næste skridt ville være Advanced: lade runneren selv tjekke
-agentens arbejde (er der rent faktisk ændret noget i koden, og består
-testene?) i stedet for bare at tro på, at agenten er færdig, og flytte
-agenten over i sin egen container på et lukket netværk, så den slet ikke
-kan nå andet end selve modellen.
+Basic A har vist, at tilstandsmaskinen og den menneskelige godkendelse fungerer i praksis. Det gælder også med en mindre model som llama3.2, hvor man ikke altid kan regne med, at alle detaljer bliver forstået korrekt.
 
-Én ting mangler stadig at blive ryddet op: et GitHub-token, der tidligere i
-projektet kom til at stå direkte i chatten, bør stadig skiftes ud.
+Basic B har vist, at det samme system kan arbejde uden mig, efter at jeg har godkendt opgaven. Samtidig har jeg kunnet beholde de samme sikkerhedsbegrænsninger.
+
+Der er dog stadig nogle ting, som kan forbedres.
+
+Det første problem er forsinkelsen i GitHubs søgefunktion. Det ville være bedre at bruge webhooks, så n8n får besked med det samme, når der sker en ændring, i stedet for at skulle tjekke hvert femte minut.
+
+Det andet problem er AI-trinnet, som ikke altid er god nok til at forstå afhængigheder og skrive korrekte krav. Her kunne jeg arbejde videre med prompten eller tilføje et ekstra kontroltrin, der gennemgår specifikationen, inden den bliver sendt videre til mig.
+
+Det næste naturlige skridt ville være at arbejde videre med Advanced. Her kunne runneren selv kontrollere coding-agentens arbejde i stedet for bare at stole på, at den er færdig. Den kunne eksempelvis undersøge, om der faktisk er ændret noget i koden, og om testene består.
+
+En anden forbedring ville være at flytte coding-agenten over i sin egen container på et lukket netværk. På den måde ville den være mere isoleret og kun have adgang til det, den har brug for.
+
+Der er også en sidste ting, jeg mangler at få gjort. Et GitHub-token kom tidligere i projektet til at stå direkte i chatten, og det skal stadig skiftes ud.
+
+Alt i alt har projektet vist mig, at det er muligt at automatisere en stor del af arbejdet med AI-agenter, samtidig med at man beholder kontrollen over de vigtige beslutninger. Basic A fungerer som en løsning, hvor jeg selv starter agenten, mens Basic B viser, at selve byggeprocessen også kan automatiseres. Begge løsninger har fungeret med rigtige opgaver i mit skakprojekt.
