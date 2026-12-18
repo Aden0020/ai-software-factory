@@ -13,17 +13,20 @@ full architecture, state machine, and permissions model.
 
 ## Status
 
-- [x] Repository + 7 state labels
+- [x] Repository + 9 state labels
 - [x] Specification template ([`factory/spec-template.md`](factory/spec-template.md))
 - [x] AI refinement prompt ([`factory/ai-step-prompt.md`](factory/ai-step-prompt.md))
 - [x] `refine-task` n8n workflow
 - [x] `start-task` n8n workflow
 - [x] `track-pull-requests` n8n workflow
-- [x] 5+ real tasks run through the factory ([`chess/README.md`](chess/README.md))
-- [x] Report ([`REPORT.md`](REPORT.md) / [`factory/docs/report.pdf`](factory/docs/report.pdf))
+- [x] 7 real tasks run through the factory ([`chess/README.md`](chess/README.md))
+- [x] Report ([`REPORT.md`](REPORT.md) / [`factory/docs/report.pdf`](factory/docs/report.pdf) / [`factory/docs/report.docx`](factory/docs/report.docx))
 - [x] **Basic A** (manual factory) complete
-- [ ] **Basic B** (unattended runner) — `run_task.py` + `resume-task` /
-      `watch-stuck` workflows built, pending a live end-to-end test
+- [x] **Basic B** (unattended runner) — `run_task.py` + `resume-task` /
+      `watch-stuck` workflows built and proven end-to-end twice, live
+      ([#12](https://github.com/Aden0020/ai-software-factory/pull/13),
+      [#14](https://github.com/Aden0020/ai-software-factory/pull/15) — including
+      the question/resume path)
 
 ## Repository layout
 
