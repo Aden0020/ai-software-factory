@@ -235,7 +235,7 @@
       ],
       "parameters": {
         "method": "DELETE",
-        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Waiting for you",
+        "url": "https://api.github.com/repos/Aden0020/ai-software-factory/issues/{{ $json.number }}/labels/Waiting%20for%20you",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
