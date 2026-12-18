@@ -39,7 +39,7 @@ full architecture, state machine, and permissions model.
 | `factory/runner/run_task.py` | Basic B's unattended runner (start / resume) |
 | `factory/runner/bridge.py` | Host-side HTTP bridge n8n's Docker container calls into |
 | `chess/` | The chess game, built entirely through the factory |
-| `REPORT.md` / `factory/docs/report.pdf` | The exam report |
+| `REPORT.md` / `factory/docs/report.pdf` / `factory/docs/report.docx` | The exam report |
 
 ## Running it yourself
 
